@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "286200557586",
+    "project_id": "bunggashomestay-278c6",
+    "storage_bucket": "bunggashomestay-278c6.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:286200557586:android:b79dcbaab57f38e90b68cb",
+        "android_client_info": {
+          "package_name": "com.example.bunggashomestay"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCRSBGhM_5em-Dy2KwhS45V1mNeKsLfrLE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
