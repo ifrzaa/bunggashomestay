@@ -18,6 +18,12 @@ class AuthService {
     return _hostEmails.contains(email.trim().toLowerCase());
   }
 
+  //DiceBear Helper for user's avatar purposes
+  String diceBearUrl({required String style, required String seed}) {
+    final safeSeed = Uri.encodeComponent(seed);
+    return "https://api.dicebear.com/7.x/$style/png?seed=$safeSeed";
+  }
+
   // Get current user
   User? get currentUser => _auth.currentUser;
 
@@ -74,6 +80,12 @@ class AuthService {
         password: password,
       );
 
+      final uid = userCredential.user!.uid;
+
+      final avatarStyle = "personas";
+      final avatarSeed = uid; // stable unique
+      final photoUrl = diceBearUrl(style: avatarStyle, seed: avatarSeed);
+
       // Create user document in Firestore
       UserModel newUser = UserModel(
         uid: userCredential.user!.uid,
@@ -83,6 +95,9 @@ class AuthService {
         phoneNumber: phoneNumber,
         dateOfBirth: dateOfBirth,
         createdAt: DateTime.now(),
+        avatarStyle: avatarStyle,
+        avatarSeed: avatarSeed,
+        photoUrl: photoUrl,
       );
 
       await _firestore
@@ -136,6 +151,11 @@ class AuthService {
           .get();
 
       if (!userDoc.exists) {
+        final uid = userCredential.user!.uid;
+        final avatarStyle = "personas";
+        final avatarSeed = uid;
+        final photoUrl = diceBearUrl(style: avatarStyle, seed: avatarSeed);
+
         // Create basic user document for Google sign-in
         UserModel newUser = UserModel(
           uid: userCredential.user!.uid,
@@ -145,6 +165,9 @@ class AuthService {
           phoneNumber: userCredential.user!.phoneNumber ?? '',
           dateOfBirth: DateTime.now(), // Default value, user can update later
           createdAt: DateTime.now(),
+          avatarStyle: avatarStyle,
+          avatarSeed: avatarSeed,
+          photoUrl: photoUrl,
         );
 
         await _firestore

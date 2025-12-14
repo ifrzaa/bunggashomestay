@@ -3,19 +3,27 @@ import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 
 // Import screens
 import 'user_home_screen.dart';
-import 'ai_chatbot_screen.dart';
+import '../ai_chatbot_screen.dart';
 import 'user_booking_screen.dart';
 import 'user_profile_screen.dart';
 
 class MainNavigation extends StatefulWidget {
-  const MainNavigation({Key? key}) : super(key: key);
+  final int initialIndex;
+
+  const MainNavigation({Key? key, this.initialIndex = 0}) : super(key: key);
 
   @override
   _MainNavigationState createState() => _MainNavigationState();
 }
 
 class _MainNavigationState extends State<MainNavigation> {
-  int _page = 0;
+  late int _page;
+
+  @override
+  void initState() {
+    super.initState();
+    _page = widget.initialIndex;
+  }
 
   final List<Widget> pages = [
     const UserHomeScreen(),
@@ -54,7 +62,6 @@ class _MainNavigationState extends State<MainNavigation> {
     );
   }
 
-  // Animated bottom navigation icon
   Widget _navIcon(IconData icon, int index) {
     bool isSelected = _page == index;
 
@@ -71,3 +78,4 @@ class _MainNavigationState extends State<MainNavigation> {
     );
   }
 }
+

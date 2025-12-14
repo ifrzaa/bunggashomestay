@@ -34,11 +34,15 @@ class AppTextStyles {
   );
 }
 
+class AppImages {
+  static const String logo = 'assets/images/bunggaslogo.png';
+}
+
 class AppStrings {
   static const String appName = 'Bunggas Homestay';
   static const String loginTitle = 'Sign in to your\nAccount';
   static const String loginSubtitle = 'Enter your email and password to log in';
-  static const String registerTitle = 'Register your\nAccount';
+  static const String registerTitle = 'Register your Account';
   static const String registerSubtitle = 'Already have an Account?';
   static const String continueWithGoogle = 'Continue with Google';
   static const String signUpWithGoogle = 'Sign up with Google';

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'dart:ui';
 import 'package:firebase_auth/firebase_auth.dart';
-import '../../services/auth_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+
+//Screen import
+import 'user_favourite_screen.dart';
+import 'user_editProfile_screen.dart';
 
 
 class UserProfileScreen extends StatefulWidget {
@@ -16,6 +19,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   String firstName = "";
   String lastName = "";
+  String photoUrl = "";
   bool isLoadingUser = true;
 
   @override
@@ -26,6 +30,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   void _loadUserData() async {
     final user = FirebaseAuth.instance.currentUser;
+
 
     if (user == null) {
       setState(() {
@@ -44,6 +49,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         setState(() {
           firstName = doc['firstName'] ?? "";
           lastName = doc['lastName'] ?? "";
+          photoUrl = doc['photoUrl'] ?? "";
           isLoadingUser = false;
         });
       } else {
@@ -59,104 +65,251 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     }
   }
 
+  // Delete Account logic (Auth + Firestore)
+  Future<void> _deleteAccount() async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return;
+
+      final uid = user.uid;
+
+      // Delete Firestore user document
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .delete();
+
+      // Delete Firebase Auth user
+      await user.delete();
+
+      if (!mounted) return;
+
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        '/login',
+            (route) => false,
+      );
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'requires-recent-login') {
+        _showReauthRequiredModal();
+      } else {
+        _showErrorSnackBar(e.message ?? "Failed to delete account");
+      }
+    } catch (e) {
+      _showErrorSnackBar("Something went wrong. Please try again.");
+    }
+  }
+
+  // Error Helper
+  void _showErrorSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  // Re-auth required Modal
+  void _showReauthRequiredModal() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.warning, color: Colors.orange, size: 40),
+            const SizedBox(height: 12),
+            const Text(
+              "Re-authentication Required",
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              "Please log in again before deleting your account.",
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey),
+            ),
+            const SizedBox(height: 20),
+
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.pop(context);
+                await FirebaseAuth.instance.signOut();
+                Navigator.pushNamedAndRemoveUntil(
+                  context,
+                  '/login',
+                      (route) => false,
+                );
+              },
+              child: const Text("OK"),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Delete Account Modal
+  void _showDeleteAccountModal() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.delete_forever, color: Colors.red, size: 40),
+            const SizedBox(height: 12),
+            const Text(
+              "Delete Account",
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              "This action is permanent. All your data will be deleted and cannot be recovered.",
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey),
+            ),
+            const SizedBox(height: 20),
+
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text("Cancel"),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red,
+                    ),
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _deleteAccount();
+                    },
+                    child: const Text("Delete"),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+
+  // Logout Modal
   void _showLogoutModal() {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      isDismissible: true,
+      enableDrag: true,
       backgroundColor: Colors.transparent,
       builder: (_) {
-        return Stack(
-          children: [
-            // Blur background
-            BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-              child: Container(
-                color: Colors.black.withOpacity(0.35),
+        return Container(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 20,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+          ),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // (Optional) small drag handle like modern sheets
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: Colors.black12,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
               ),
-            ),
 
-            // Bottom Sheet
-            DraggableScrollableSheet(
-              initialChildSize: 0.32,
-              minChildSize: 0.30,
-              maxChildSize: 0.40,
-              builder: (_, controller) {
-                return Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(28),
+              const Text(
+                "Logout",
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                "Your profile information will be saved to make things easier when you return. See you again!",
+                style: TextStyle(fontSize: 14, color: Colors.black54),
+              ),
+              const SizedBox(height: 25),
+
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Close button
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: IconButton(
-                          icon: const Icon(Icons.close, size: 26),
-                          onPressed: () => Navigator.pop(context),
-                        ),
-                      ),
+                  onPressed: () async {
+                    await FirebaseAuth.instance.signOut();
 
-                      const SizedBox(height: 5),
-                      const Text(
-                        "Logout",
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                    if (!context.mounted) return;
 
-                      const SizedBox(height: 10),
-                      const Text(
-                        "Your profile information will be saved to make things easier when you return. See you again!",
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.black54,
-                        ),
-                      ),
-
-                      const SizedBox(height: 25),
-
-                      // Red Logout Button
-                      SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.red,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          onPressed: () async {
-                            await FirebaseAuth.instance.signOut();
-                            Navigator.pop(context); // close modal
-                            Navigator.pushReplacementNamed(context, '/login');
-                          },
-                          child: const Text(
-                            "Logout",
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                    Navigator.pop(context); // close modal
+                    Navigator.pushReplacementNamed(context, '/login');
+                  },
+                  child: const Text(
+                    "Logout",
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                );
-              },
-            ),
-          ],
+                ),
+              ),
+
+              const SizedBox(height: 10),
+
+              // Optional cancel button (nice UX)
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text("Cancel"),
+                ),
+              ),
+
+              const SizedBox(height: 10),
+            ],
+          ),
         );
       },
     );
   }
+
+
 
   @override
   Widget build(BuildContext context) {
@@ -195,7 +348,16 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                           const Text("General", style: TextStyle(
                               color: Colors.grey)),
                           _buildListTile(Icons.language, "Language"),
-                          _buildListTile(Icons.favorite_border, "Favourite"),
+                          _buildListTile(
+                            Icons.favorite_border,
+                            "Favourite",
+                            onTap: () {
+                              Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => FavoritesScreen()),
+                              );
+                            },
+                          ),
                           const SizedBox(height: 20),
                           const Text("Preferences", style: TextStyle(
                               color: Colors.grey)),
@@ -203,9 +365,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                               Icons.shield_outlined, "Legal & Policies"),
                           _buildListTile(Icons.help_outline, "Help & Support"),
                           _buildListTile(
+                            Icons.delete_forever,
+                            "Delete Account",
+                            isDestructive: true,
+                            onTap: _showDeleteAccountModal,
+                          ),
+                          _buildListTile(
                               Icons.logout, "Logout", isDestructive: true,
                               onTap: _showLogoutModal),
-
                         ],
                       ),
                     ),
@@ -231,10 +398,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                         children: [
                           Row(
                             children: [
-                              const CircleAvatar(
+                              CircleAvatar(
                                 radius: 25,
-                                backgroundImage: NetworkImage(
-                                    "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80"),
+                                backgroundImage: (photoUrl.isNotEmpty)
+                                    ? NetworkImage(photoUrl)
+                                    : null,
+                                child: (photoUrl.isEmpty) ? const Icon(Icons.person) : null,
                               ),
                               const SizedBox(width: 15),
                               Expanded(
@@ -250,7 +419,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                                   ],
                                 ),
                               ),
-                              IconButton(onPressed: () {},
+                              IconButton(onPressed: () { Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (context) => const EditProfileScreen()),
+                              );},
                                   icon: const Icon(Icons.edit_outlined))
                             ],
                           ),
@@ -285,20 +457,23 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     );
   }
 
-  Widget _buildListTile(IconData icon, String title,
-      {bool isDestructive = false, VoidCallback? onTap}) {
+  Widget _buildListTile(
+      IconData icon,
+      String title, {
+        bool isDestructive = false,
+        VoidCallback? onTap,
+      }) {
     return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(icon, color: isDestructive ? Colors.red : Colors.black87),
+      leading: Icon(icon, color: isDestructive ? Colors.red : Colors.black),
       title: Text(
         title,
         style: TextStyle(
+          color: isDestructive ? Colors.red : Colors.black,
           fontWeight: FontWeight.w500,
-          color: isDestructive ? Colors.red : Colors.black87,
         ),
       ),
-      trailing: const Icon(Icons.chevron_right, color: Colors.grey),
-      onTap: onTap, // <-- trigger logout modal
+      trailing: const Icon(Icons.arrow_forward_ios, size: 14),
+      onTap: onTap, // <-- IMPORTANT
     );
   }
 }

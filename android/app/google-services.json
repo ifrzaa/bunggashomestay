@@ -12,7 +12,20 @@
           "package_name": "com.example.bunggashomestay"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "286200557586-kb9q5mahj3m4uohkbljhaetfos59jdph.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.bunggashomestay",
+            "certificate_hash": "d5268090b2bc387cb3581fd4d37a66291af063d9"
+          }
+        },
+        {
+          "client_id": "286200557586-9c65bbmr8cuq1t0261idnq03i0po6cff.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCRSBGhM_5em-Dy2KwhS45V1mNeKsLfrLE"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "286200557586-9c65bbmr8cuq1t0261idnq03i0po6cff.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "286200557586-3mesft7vnr65ul00tpmk9indduv50v9b.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.bunggashomestay"
+              }
+            }
+          ]
         }
       }
     }
