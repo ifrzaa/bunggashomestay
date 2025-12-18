@@ -1,19 +1,30 @@
-import 'package:bunggashomestay/screens/host/host_main_navigation.dart';
-import 'package:bunggashomestay/screens/user/main_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/services.dart';
 
-//Screen import
+// 1. Service Import (For Cloud Messaging)
+import 'services/notification_service.dart';
+
+// 2. Screen Imports
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
-
+import 'screens/user/main_navigation.dart';
+import 'screens/host/host_main_navigation.dart';
 
 void main() async {
+  // Ensure Flutter binding is initialized
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize Firebase
   await Firebase.initializeApp();
+
+  // Initialize Notifications (The new part for Responsibility 7)
+  await NotificationService().initNotifications();
+
+  // Set System UI Mode
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
+  // Run the App
   runApp(const MyApp());
 }
 
