@@ -8,17 +8,18 @@ class AuthService {
   final GoogleSignIn _googleSignIn = GoogleSignIn();
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  // Hardcoded host accounts (use whatever emails you want)
+  // Hardcoded host accounts
   final List<String> _hostEmails = [
     "host@bunggas.com",
+    // Add more host emails here if needed
   ];
 
-// Helper to check if email belongs to a host
+  // Helper to check if email belongs to a host
   bool _isHost(String email) {
     return _hostEmails.contains(email.trim().toLowerCase());
   }
 
-  //DiceBear Helper for user's avatar purposes
+  // DiceBear Helper
   String diceBearUrl({required String style, required String seed}) {
     final safeSeed = Uri.encodeComponent(seed);
     return "https://api.dicebear.com/7.x/$style/png?seed=$safeSeed";
@@ -30,7 +31,9 @@ class AuthService {
   // Auth state changes stream
   Stream<User?> get authStateChanges => _auth.authStateChanges();
 
-  // Sign in with email and password
+  // =========================================================
+  // 1. SIGN IN (Modified to return Role for UI Navigation)
+  // =========================================================
   Future<Map<String, dynamic>> signInWithEmail({
     required String email,
     required String password,
@@ -41,12 +44,13 @@ class AuthService {
         password: password,
       );
 
+      // Check role based on email list
       bool isHost = _isHost(email);
 
       return {
         'success': true,
         'user': userCredential.user,
-        'role': isHost ? 'host' : 'user',
+        'role': isHost ? 'host' : 'user', // UI uses this to redirect
         'message': 'Login successful'
       };
     } on FirebaseAuthException catch (e) {
@@ -64,7 +68,9 @@ class AuthService {
     }
   }
 
-  // Register with email and password
+  // =========================================================
+  // 2. REGISTER (Modified to SAVE Role to Database)
+  // =========================================================
   Future<Map<String, dynamic>> registerWithEmail({
     required String email,
     required String password,
@@ -81,14 +87,16 @@ class AuthService {
       );
 
       final uid = userCredential.user!.uid;
-
       final avatarStyle = "personas";
-      final avatarSeed = uid; // stable unique
+      final avatarSeed = uid;
       final photoUrl = diceBearUrl(style: avatarStyle, seed: avatarSeed);
 
-      // Create user document in Firestore
+      // Determine Role
+      String role = _isHost(email) ? 'host' : 'user';
+
+      // Create user document
       UserModel newUser = UserModel(
-        uid: userCredential.user!.uid,
+        uid: uid,
         email: email.trim(),
         firstName: firstName,
         lastName: lastName,
@@ -100,14 +108,17 @@ class AuthService {
         photoUrl: photoUrl,
       );
 
-      await _firestore
-          .collection('users')
-          .doc(userCredential.user!.uid)
-          .set(newUser.toMap());
+      // Save 'role' to Firestore along with user data
+      // We combine newUser.toMap() with our custom 'role' field
+      Map<String, dynamic> userData = newUser.toMap();
+      userData['role'] = role;
+
+      await _firestore.collection('users').doc(uid).set(userData);
 
       return {
         'success': true,
         'user': userCredential.user,
+        'role': role,
         'message': 'Registration successful'
       };
     } on FirebaseAuthException catch (e) {
@@ -123,7 +134,9 @@ class AuthService {
     }
   }
 
-  // Sign in with Google
+  // =========================================================
+  // 3. GOOGLE SIGN IN (Modified to SAVE Role)
+  // =========================================================
   Future<Map<String, dynamic>> signInWithGoogle() async {
     try {
       final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
@@ -136,49 +149,56 @@ class AuthService {
       }
 
       final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
-
       final credential = GoogleAuthProvider.credential(
         accessToken: googleAuth.accessToken,
         idToken: googleAuth.idToken,
       );
 
       UserCredential userCredential = await _auth.signInWithCredential(credential);
+      final uid = userCredential.user!.uid;
+      final email = userCredential.user!.email ?? '';
 
-      // Check if user document exists, if not create one
-      final userDoc = await _firestore
-          .collection('users')
-          .doc(userCredential.user!.uid)
-          .get();
+      // Check if user document exists
+      final userDoc = await _firestore.collection('users').doc(uid).get();
+
+      String role = 'user'; // Default
 
       if (!userDoc.exists) {
-        final uid = userCredential.user!.uid;
+        // New Google User
         final avatarStyle = "personas";
         final avatarSeed = uid;
         final photoUrl = diceBearUrl(style: avatarStyle, seed: avatarSeed);
 
-        // Create basic user document for Google sign-in
+        // Determine Role
+        role = _isHost(email) ? 'host' : 'user';
+
         UserModel newUser = UserModel(
-          uid: userCredential.user!.uid,
-          email: userCredential.user!.email ?? '',
+          uid: uid,
+          email: email,
           firstName: userCredential.user!.displayName?.split(' ').first ?? '',
           lastName: userCredential.user!.displayName?.split(' ').last ?? '',
           phoneNumber: userCredential.user!.phoneNumber ?? '',
-          dateOfBirth: DateTime.now(), // Default value, user can update later
+          dateOfBirth: DateTime.now(),
           createdAt: DateTime.now(),
           avatarStyle: avatarStyle,
           avatarSeed: avatarSeed,
           photoUrl: photoUrl,
         );
 
-        await _firestore
-            .collection('users')
-            .doc(userCredential.user!.uid)
-            .set(newUser.toMap());
+        // Save 'role' to Firestore
+        Map<String, dynamic> userData = newUser.toMap();
+        userData['role'] = role;
+
+        await _firestore.collection('users').doc(uid).set(userData);
+      } else {
+        // Existing user: Fetch their role
+        role = userDoc.data()?['role'] ?? 'user';
       }
 
       return {
         'success': true,
         'user': userCredential.user,
+        'role': role,
         'message': 'Google sign in successful'
       };
     } catch (e) {
@@ -187,6 +207,21 @@ class AuthService {
         'message': 'Failed to sign in with Google',
       };
     }
+  }
+
+  // =========================================================
+  // 4. HELPER: GET CURRENT USER ROLE (New)
+  // =========================================================
+  // Call this when the app starts to decide which screen to show
+  Future<String> getCurrentUserRole() async {
+    final user = _auth.currentUser;
+    if (user != null) {
+      final doc = await _firestore.collection('users').doc(user.uid).get();
+      if (doc.exists) {
+        return doc.data()?['role'] ?? 'user';
+      }
+    }
+    return 'user';
   }
 
   // Reset password
@@ -229,27 +264,15 @@ class AuthService {
     }
   }
 
-  // Helper method to get user-friendly error messages
   String _getErrorMessage(String errorCode) {
     switch (errorCode) {
-      case 'user-not-found':
-        return 'No user found with this email';
-      case 'wrong-password':
-        return 'Incorrect password';
-      case 'email-already-in-use':
-        return 'An account already exists with this email';
-      case 'invalid-email':
-        return 'Invalid email address';
-      case 'weak-password':
-        return 'Password should be at least 6 characters';
-      case 'user-disabled':
-        return 'This account has been disabled';
-      case 'too-many-requests':
-        return 'Too many attempts. Please try again later';
-      case 'operation-not-allowed':
-        return 'This sign in method is not enabled';
-      default:
-        return 'An error occurred. Please try again';
+      case 'user-not-found': return 'No user found with this email';
+      case 'wrong-password': return 'Incorrect password';
+      case 'email-already-in-use': return 'An account already exists with this email';
+      case 'invalid-email': return 'Invalid email address';
+      case 'weak-password': return 'Password should be at least 6 characters';
+      case 'user-disabled': return 'This account has been disabled';
+      default: return 'An error occurred. Please try again';
     }
   }
 }
