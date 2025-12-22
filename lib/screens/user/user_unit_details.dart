@@ -9,8 +9,13 @@ import 'user_reqbooking_screen.dart';
 
 class UserUnitDetailScreen extends StatefulWidget {
   final Map<String, dynamic> room;
+  final DateTime? checkIn;
+  final DateTime? checkOut;
+  final int? guests;
 
-  const UserUnitDetailScreen({super.key, required this.room});
+  const UserUnitDetailScreen({super.key, required this.room, this.checkIn,
+    this.checkOut,
+    this.guests});
 
   @override
   State<UserUnitDetailScreen> createState() => _UserUnitDetailScreenState();

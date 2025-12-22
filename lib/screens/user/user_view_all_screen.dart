@@ -297,7 +297,7 @@ class _UserViewAllScreenState extends State<UserViewAllScreen> {
   }
 
   // ------------------------------------------------------
-  // YOUR SAME ROOM CARD UI
+  // UNITS CARD UI
   // ------------------------------------------------------
   Widget _roomItem(Map<String, dynamic> room) {
     final img = room["imageUrl"] ?? "";

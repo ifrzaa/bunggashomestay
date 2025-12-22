@@ -1,205 +1,278 @@
 import 'package:flutter/material.dart';
-
-//Screen import
+import 'package:intl/intl.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'main_navigation.dart';
 
-class BookingSubmittedScreen extends StatefulWidget {
+class BookingSubmittedScreen extends StatelessWidget {
+  // 1. Accept the data passed from the previous screen
+  final Map<String, dynamic> bookingData;
 
-  const BookingSubmittedScreen({super.key});
-
-  @override
-  State<BookingSubmittedScreen> createState() => _BookingSubmittedScreen();
-
-}
-
-class _BookingSubmittedScreen extends State<BookingSubmittedScreen> {
+  const BookingSubmittedScreen({super.key, required this.bookingData});
 
   @override
   Widget build(BuildContext context) {
+    // 2. Extract Data
+    final title = bookingData['unitTitle'] ?? 'Homestay';
+    final floor = bookingData['unitFloor'] ?? 'Ground Floor';
+    final bedroom = bookingData['unitBedroom'] ?? '1';
+    final guests = bookingData['guests'] ?? 1;
+
+    // Dates
+    final DateTime checkIn = bookingData['checkIn'] ?? DateTime.now();
+    final DateTime checkOut = bookingData['checkOut'] ?? DateTime.now();
+    final String dateRange = "${DateFormat('d MMM').format(checkIn)} - ${DateFormat('d MMM yyyy').format(checkOut)}";
+
+    // User Info
+    final user = FirebaseAuth.instance.currentUser;
+    final String userName = user?.displayName ?? "Guest User";
+    final String userEmail = user?.email ?? "No email provided";
+
+    // Theme Color
+    const Color primaryColor = Color(0xFF007E8F);
+    const Color backgroundColor = Color(0xFFF8F9FA);
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: backgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: backgroundColor,
         elevation: 0,
-        // The screenshot shows "Booking Submitted" in the header area as well
-        title: const Text(
-          "Booking Submitted",
-          style: TextStyle(
-            color: Colors.grey, // Often header titles in success screens are subtle
-            fontSize: 16,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        centerTitle: true,
-        automaticallyImplyLeading: false, // Hides back button
+        automaticallyImplyLeading: false,
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 24.0),
         child: Column(
           children: [
-            const SizedBox(height: 30),
+            const SizedBox(height: 10),
 
-            // 1. Success Icon
-            Container(
-              width: 80,
-              height: 80,
-              decoration: const BoxDecoration(
-                color: Color(0xFF007E8F), // Teal color
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.check, color: Colors.white, size: 50),
-            ),
-            const SizedBox(height: 20),
-
-            // 2. Main Title
-            const Text(
-              "Booking Submitted",
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87,
-              ),
-            ),
-            const SizedBox(height: 30),
-            const Divider(color: Color(0xFFEEEEEE), thickness: 1),
-            const SizedBox(height: 20),
-
-            // 3. Booking Details List
-            Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Item 1: Property
-                    _buildDetailItem(
-                      title: "Homestay 1.0",
-                      subtitle: "1st Floor",
+            // --- Success Animation/Icon ---
+            Center(
+              child: Container(
+                width: 100,
+                height: 100,
+                decoration: BoxDecoration(
+                  color: primaryColor.withOpacity(0.1), // Outer glow
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: Container(
+                    width: 70,
+                    height: 70,
+                    decoration: const BoxDecoration(
+                      color: primaryColor,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black12,
+                          blurRadius: 10,
+                          offset: Offset(0, 5),
+                        )
+                      ],
                     ),
-                    const SizedBox(height: 20),
-
-                    // Item 2: Room
-                    _buildDetailItem(
-                      title: "Room",
-                      subtitle: "2 room, 1 Guests",
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Item 3: Date
-                    _buildDetailItem(
-                      title: "31 Mar - 1 Apr 2024",
-                      subtitle: "1 Guests",
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Item 4: User Info
-                    const Text(
-                      "Irteira Firza",
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                        color: Colors.black87,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      "ifrzaa@gmail.com",
-                      style: TextStyle(color: Colors.grey.shade600, fontSize: 13, height: 1.5),
-                    ),
-                    Text(
-                      "016 876 9768",
-                      style: TextStyle(color: Colors.grey.shade600, fontSize: 13, height: 1.5),
-                    ),
-                  ],
+                    child: const Icon(Icons.check_rounded, color: Colors.white, size: 40),
+                  ),
                 ),
               ),
             ),
+            const SizedBox(height: 24),
 
-            // 4. Bottom Buttons
-            const Divider(color: Color(0xFFEEEEEE), thickness: 1),
-            const SizedBox(height: 20),
+            const Text(
+              "Booking Submitted!",
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                color: Colors.black87,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              "Your request has been sent to the host.\nYou will receive a confirmation soon.",
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.grey[600],
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 32),
 
+            // --- Booking Details Card ---
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.05),
+                    blurRadius: 20,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Property Info
+                  _buildIconRow(
+                    icon: Icons.home_rounded,
+                    title: title,
+                    subtitle: "$floor • $bedroom Bedroom",
+                    iconColor: Colors.orangeAccent,
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Date Info
+                  _buildIconRow(
+                    icon: Icons.calendar_month_rounded,
+                    title: dateRange,
+                    subtitle: "Check-in after 2:00 PM",
+                    iconColor: Colors.blueAccent,
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Guest Info
+                  _buildIconRow(
+                    icon: Icons.group_rounded,
+                    title: "$guests Guests",
+                    subtitle: "Standard booking",
+                    iconColor: Colors.purpleAccent,
+                  ),
+
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Divider(height: 1),
+                  ),
+
+                  // User Info Section
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 20,
+                        backgroundColor: Colors.grey[200],
+                        child: Text(
+                          userName.isNotEmpty ? userName[0].toUpperCase() : "G",
+                          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black54),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "Booked by",
+                              style: TextStyle(fontSize: 10, color: Colors.grey[500]),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              userName,
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                            ),
+                            Text(
+                              userEmail,
+                              style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      )
+                    ],
+                  )
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 40),
+
+            // --- Action Buttons ---
             SizedBox(
               width: double.infinity,
-              height: 50,
+              height: 54,
               child: ElevatedButton(
                 onPressed: () {
                   Navigator.pushAndRemoveUntil(
                     context,
-                    MaterialPageRoute(
-                      builder: (_) => const MainNavigation(initialIndex: 2),
-                    ),
+                    MaterialPageRoute(builder: (_) => const MainNavigation(initialIndex: 2)),
                         (route) => false,
                   );
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF007E8F),
+                  backgroundColor: primaryColor,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  elevation: 0,
+                  elevation: 5,
+                  shadowColor: primaryColor.withOpacity(0.4),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                 ),
-                child: const Text(
-                  "View Reservation",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
+                child: const Text("View My Reservation", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
             ),
-            const SizedBox(height: 12),
-
+            const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
-              height: 50,
-              child: OutlinedButton(
+              height: 54,
+              child: TextButton(
                 onPressed: () {
                   Navigator.pushAndRemoveUntil(
                     context,
-                    MaterialPageRoute(
-                      builder: (_) => const MainNavigation(initialIndex: 0),
-                    ),
+                    MaterialPageRoute(builder: (_) => const MainNavigation(initialIndex: 0)),
                         (route) => false,
                   );
                 },
-
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.black87,
-                  side: BorderSide(color: Colors.grey.shade300),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.grey[700],
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                 ),
-                child: const Text(
-                  "Back to home",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                ),
+                child: const Text("Back to Home", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
               ),
             ),
-            const SizedBox(height: 30), // Bottom padding
+            const SizedBox(height: 30),
           ],
         ),
       ),
     );
   }
 
-  // Helper widget for the detail rows
-  Widget _buildDetailItem({required String title, required String subtitle}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  // --- Helper Widget for cleaner code ---
+  Widget _buildIconRow({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Color iconColor,
+  }) {
+    return Row(
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 14,
-            color: Colors.black87,
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: iconColor.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(12),
           ),
+          child: Icon(icon, color: iconColor, size: 22),
         ),
-        const SizedBox(height: 4),
-        Text(
-          subtitle,
-          style: TextStyle(
-            color: Colors.grey.shade500,
-            fontSize: 13,
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                  color: Colors.black87,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  color: Colors.grey[500],
+                  fontSize: 13,
+                ),
+              ),
+            ],
           ),
         ),
       ],

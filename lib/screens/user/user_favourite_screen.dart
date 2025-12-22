@@ -7,11 +7,9 @@ import '/services/homestay_service.dart';
 //Screen Import
 import 'user_unit_details.dart';
 
-
 class FavoritesScreen extends StatelessWidget {
   FavoritesScreen({super.key});
   final HomestayService _homestayService = HomestayService();
-
 
   @override
   Widget build(BuildContext context) {

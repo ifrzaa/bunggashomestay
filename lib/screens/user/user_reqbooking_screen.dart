@@ -105,7 +105,6 @@ class _RequestBookingScreenState extends State<RequestBookingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    debugPrint("ROOM DATA: ${widget.room}");
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA), // Light grey background for contrast
       appBar: AppBar(
@@ -361,7 +360,14 @@ class _RequestBookingScreenState extends State<RequestBookingScreen> {
 
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => BookingSubmittedScreen()),
+          MaterialPageRoute(builder: (_) => BookingSubmittedScreen(bookingData: {
+            'unitTitle': widget.room['title'],
+            'unitFloor': widget.room['floor'],
+            'unitBedroom': widget.room['bedroom'],
+            'checkIn': checkIn,
+            'checkOut': checkOut,
+            'guests': guests,
+          },)),
         );
 
         ScaffoldMessenger.of(context).showSnackBar(

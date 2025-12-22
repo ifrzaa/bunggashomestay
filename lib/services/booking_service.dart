@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'dart:math';
 // Import the Payment Service
 import 'payment_service.dart';
 
@@ -33,6 +34,13 @@ class BookingService {
   // --------------------------------------------------
   // 2. CREATE BOOKING
   // --------------------------------------------------
+  // Helper to generate a random 8-digit ID
+  String _generateShortId() {
+    var r = Random();
+    // Generates a number between 10,000,000 and 99,999,999
+    return (r.nextInt(90000000) + 10000000).toString();
+  }
+
   Future<void> createBooking({
     required Map<String, dynamic> room,
     required DateTime checkIn,
@@ -44,6 +52,8 @@ class BookingService {
     required String paymentProofBase64,
   }) async {
     final user = _auth.currentUser;
+    // Generate the short ID
+    String shortId = _generateShortId();
     if (user == null) throw Exception("User not logged in");
 
     String unitId = room['docId'];
@@ -68,8 +78,14 @@ class BookingService {
       'customerEmail': user.email,
       'hostId': hostId,
       'unitId': unitId,
+      'bookingIdDisplay': shortId,
       'unitTitle': room['title'],
-      'unitImage': room['imageThumb']?[0] ?? '',
+      'unitFloor': room['floor'] ?? '-',
+      'unitBedroom': room['bedroom'] ?? '-',
+      'unitBath': room['bath'] ?? '-',
+      'unitSize': room['sqroot'] ?? '-',
+      'pricePerNight': room['pricePerNight'] ?? 0,
+      'unitImage': room['imageUrl'] ?? room['imageThumb']?[0] ?? '',
       'checkIn': Timestamp.fromDate(checkIn),
       'checkOut': Timestamp.fromDate(checkOut),
       'nights': nights,
