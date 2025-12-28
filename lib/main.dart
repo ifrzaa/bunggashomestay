@@ -10,6 +10,7 @@ import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
 import 'screens/user/main_navigation.dart';
 import 'screens/host/host_main_navigation.dart';
+import 'screens/admin/admin_main_navigation.dart';
 
 void main() async {
   // Ensure Flutter binding is initialized
@@ -50,6 +51,7 @@ class MyApp extends StatelessWidget {
         '/register': (context) => const RegisterScreen(),
         '/userHome': (context) => const MainNavigation(),
         '/hostHome': (context) => const HostMainNavigation(),
+        '/adminHome': (context) => const AdminMainNavigation(),
       },
     );
   }
