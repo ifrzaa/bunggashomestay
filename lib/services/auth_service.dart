@@ -8,15 +8,22 @@ class AuthService {
   final GoogleSignIn _googleSignIn = GoogleSignIn();
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
+  // Hardcoded Admin accounts
+  final List<String> _adminEmails = [
+    "admin@bunggas.com",
+  ];
+
   // Hardcoded host accounts
   final List<String> _hostEmails = [
     "host@bunggas.com",
-    // Add more host emails here if needed
   ];
 
-  // Helper to check if email belongs to a host
-  bool _isHost(String email) {
-    return _hostEmails.contains(email.trim().toLowerCase());
+  // Determine role based on email
+  String _getRoleFromEmail(String email) {
+    String cleanEmail = email.trim().toLowerCase();
+    if (_adminEmails.contains(cleanEmail)) return 'admin';
+    if (_hostEmails.contains(cleanEmail)) return 'host';
+    return 'user';
   }
 
   // DiceBear Helper
@@ -32,7 +39,7 @@ class AuthService {
   Stream<User?> get authStateChanges => _auth.authStateChanges();
 
   // =========================================================
-  // 1. SIGN IN (Modified to return Role for UI Navigation)
+  // 1. SIGN IN
   // =========================================================
   Future<Map<String, dynamic>> signInWithEmail({
     required String email,
@@ -45,12 +52,12 @@ class AuthService {
       );
 
       // Check role based on email list
-      bool isHost = _isHost(email);
+      String role = _getRoleFromEmail(email);
 
       return {
         'success': true,
         'user': userCredential.user,
-        'role': isHost ? 'host' : 'user', // UI uses this to redirect
+        'role': role,
         'message': 'Login successful'
       };
     } on FirebaseAuthException catch (e) {
@@ -58,9 +65,7 @@ class AuthService {
         'success': false,
         'message': _getErrorMessage(e.code),
       };
-    } catch (e, stack) {
-      print("LOGIN ERROR: $e");
-      print("STACKTRACE: $stack");
+    } catch (e) {
       return {
         'success': false,
         'message': 'An unexpected error occurred',
@@ -69,7 +74,7 @@ class AuthService {
   }
 
   // =========================================================
-  // 2. REGISTER (Modified to SAVE Role to Database)
+  // 2. REGISTER
   // =========================================================
   Future<Map<String, dynamic>> registerWithEmail({
     required String email,
@@ -80,21 +85,21 @@ class AuthService {
     required DateTime dateOfBirth,
   }) async {
     try {
-      // Create user in Firebase Auth
       UserCredential userCredential = await _auth.createUserWithEmailAndPassword(
         email: email.trim(),
         password: password,
       );
 
       final uid = userCredential.user!.uid;
-      final avatarStyle = "personas";
-      final avatarSeed = uid;
-      final photoUrl = diceBearUrl(style: avatarStyle, seed: avatarSeed);
+
+      // Define avatar variables
+      const String avatarStyle = "personas";
+      final String avatarSeed = uid;
+      final String photoUrl = diceBearUrl(style: avatarStyle, seed: avatarSeed);
 
       // Determine Role
-      String role = _isHost(email) ? 'host' : 'user';
+      String role = _getRoleFromEmail(email);
 
-      // Create user document
       UserModel newUser = UserModel(
         uid: uid,
         email: email.trim(),
@@ -108,8 +113,6 @@ class AuthService {
         photoUrl: photoUrl,
       );
 
-      // Save 'role' to Firestore along with user data
-      // We combine newUser.toMap() with our custom 'role' field
       Map<String, dynamic> userData = newUser.toMap();
       userData['role'] = role;
 
@@ -135,17 +138,14 @@ class AuthService {
   }
 
   // =========================================================
-  // 3. GOOGLE SIGN IN (Modified to SAVE Role)
+  // 3. GOOGLE SIGN IN
   // =========================================================
   Future<Map<String, dynamic>> signInWithGoogle() async {
     try {
       final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
 
       if (googleUser == null) {
-        return {
-          'success': false,
-          'message': 'Google sign in was cancelled',
-        };
+        return {'success': false, 'message': 'Google sign in was cancelled'};
       }
 
       final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
@@ -158,19 +158,16 @@ class AuthService {
       final uid = userCredential.user!.uid;
       final email = userCredential.user!.email ?? '';
 
-      // Check if user document exists
       final userDoc = await _firestore.collection('users').doc(uid).get();
-
-      String role = 'user'; // Default
+      String role = 'user';
 
       if (!userDoc.exists) {
-        // New Google User
-        final avatarStyle = "personas";
-        final avatarSeed = uid;
-        final photoUrl = diceBearUrl(style: avatarStyle, seed: avatarSeed);
+        // Define local variables for new Google user
+        const String avatarStyle = "personas";
+        final String avatarSeed = uid;
+        final String photoUrl = diceBearUrl(style: avatarStyle, seed: avatarSeed);
 
-        // Determine Role
-        role = _isHost(email) ? 'host' : 'user';
+        role = _getRoleFromEmail(email);
 
         UserModel newUser = UserModel(
           uid: uid,
@@ -185,13 +182,11 @@ class AuthService {
           photoUrl: photoUrl,
         );
 
-        // Save 'role' to Firestore
         Map<String, dynamic> userData = newUser.toMap();
         userData['role'] = role;
 
         await _firestore.collection('users').doc(uid).set(userData);
       } else {
-        // Existing user: Fetch their role
         role = userDoc.data()?['role'] ?? 'user';
       }
 
@@ -202,17 +197,13 @@ class AuthService {
         'message': 'Google sign in successful'
       };
     } catch (e) {
-      return {
-        'success': false,
-        'message': 'Failed to sign in with Google',
-      };
+      return {'success': false, 'message': 'Failed to sign in with Google'};
     }
   }
 
   // =========================================================
-  // 4. HELPER: GET CURRENT USER ROLE (New)
+  // 4. HELPER: GET CURRENT USER ROLE
   // =========================================================
-  // Call this when the app starts to decide which screen to show
   Future<String> getCurrentUserRole() async {
     final user = _auth.currentUser;
     if (user != null) {
@@ -228,20 +219,11 @@ class AuthService {
   Future<Map<String, dynamic>> resetPassword({required String email}) async {
     try {
       await _auth.sendPasswordResetEmail(email: email.trim());
-      return {
-        'success': true,
-        'message': 'Password reset email sent',
-      };
+      return {'success': true, 'message': 'Password reset email sent'};
     } on FirebaseAuthException catch (e) {
-      return {
-        'success': false,
-        'message': _getErrorMessage(e.code),
-      };
+      return {'success': false, 'message': _getErrorMessage(e.code)};
     } catch (e) {
-      return {
-        'success': false,
-        'message': 'Failed to send password reset email',
-      };
+      return {'success': false, 'message': 'Failed to send password reset email'};
     }
   }
 
@@ -249,19 +231,6 @@ class AuthService {
   Future<void> signOut() async {
     await _googleSignIn.signOut();
     await _auth.signOut();
-  }
-
-  // Get user data from Firestore
-  Future<UserModel?> getUserData(String uid) async {
-    try {
-      DocumentSnapshot doc = await _firestore.collection('users').doc(uid).get();
-      if (doc.exists) {
-        return UserModel.fromMap(doc.data() as Map<String, dynamic>);
-      }
-      return null;
-    } catch (e) {
-      return null;
-    }
   }
 
   String _getErrorMessage(String errorCode) {
