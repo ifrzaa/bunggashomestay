@@ -54,7 +54,9 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         );
         // Navigate to home screen based on user roles
-        if (result['role'] == 'host') {
+      if (result['role'] == 'admin') {
+          Navigator.pushReplacementNamed(context, '/adminHome');
+        } else if (result['role'] == 'host') {
           Navigator.pushReplacementNamed(context, '/hostHome');
         } else {
           Navigator.pushReplacementNamed(context, '/userHome');
@@ -146,17 +148,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   children: [
                     const SizedBox(height: 5),
-                    // ONLY ONE LOGO (Acts as the secret Admin entry)
-                    GestureDetector(
-                      onLongPress: () {
-                        Navigator.pushReplacementNamed(context, '/adminHome');
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text("Welcome back, Admin!"), backgroundColor: Color(0xFF007E8F)),
-                        );
-                      },
-                      child: SizedBox(
-                        height: 100,
-                        child: Center(child: Image.asset(AppImages.logo, height: 100)),
+                    SizedBox(
+                      height: 100,
+                      child: Center(
+                        child: Image.asset(AppImages.logo, height: 100),
                       ),
                     ),
                     const SizedBox(height: 10),
