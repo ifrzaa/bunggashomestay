@@ -6,8 +6,12 @@ import 'package:intl/intl.dart';
 
 // Utils import
 import '/utils/unit_mapper.dart';
+import '/utils/constants.dart';
+import '/utils/language_helper.dart'; // Import Language Helper
+
 // Widget import
 import '/widgets/trip_filter_bottom_sheet.dart';
+
 // Service import
 import '/services/homestay_service.dart';
 
@@ -91,308 +95,306 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Header is ~320px. Search card starts at 150px and is ~280px tall.
+    // Header is ~320px.
+    // Search card starts at 150px and is ~280px tall.
     final double stackHeight = 460 + MediaQuery.of(context).padding.top;
 
-    // Theme Colors
-    const Color primaryDark = Color(0xFF006D77);
-    const Color primaryLight = Color(0xFF007E8F);
-
-    return Scaffold(
-      backgroundColor: const Color(0xFFFAFAFA), // Slightly off-white for modern feel
-      body: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: const SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent, // Transparent for gradient
-          statusBarIconBrightness: Brightness.light,
-          statusBarBrightness: Brightness.dark,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              SizedBox(
-                height: stackHeight,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    // --- HEADER ---
-                    Container(
-                      height: 300 + MediaQuery.of(context).padding.top,
-                      width: double.infinity,
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [primaryDark, primaryLight],
-                        ),
-                        borderRadius: BorderRadius.only(
-                          bottomLeft: Radius.circular(40),
-                          bottomRight: Radius.circular(40),
-                        ),
-                      ),
-                      padding: EdgeInsets.only(
-                        top: MediaQuery.of(context).padding.top + 20,
-                        left: 24,
-                        right: 24,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    // 1. Wrap everything in ListenableBuilder to update on language change
+    return ListenableBuilder(
+      listenable: languageLogic,
+      builder: (context, child) {
+        return Scaffold(
+          backgroundColor: AppColors.homeBackground,
+          body: AnnotatedRegion<SystemUiOverlayStyle>(
+            value: const SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness: Brightness.light,
+              statusBarBrightness: Brightness.dark,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: stackHeight,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        // --- HEADER ---
+                        Container(
+                          height: 300 + MediaQuery.of(context).padding.top,
+                          width: double.infinity,
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                AppColors.primaryDark,
+                                AppColors.primaryLight
+                              ],
+                            ),
+                            borderRadius: BorderRadius.only(
+                              bottomLeft: Radius.circular(40),
+                              bottomRight: Radius.circular(40),
+                            ),
+                          ),
+                          padding: EdgeInsets.only(
+                            top: MediaQuery.of(context).padding.top + 20,
+                            left: 24,
+                            right: 24,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    isLoadingUser
-                                        ? "Hello 👋"
-                                        : "Hello, $firstName 👋",
-                                    style: TextStyle(
-                                      color: Colors.white.withOpacity(0.9),
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w500,
-                                      letterSpacing: 0.5,
-                                    ),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        // 2. Localized Greeting
+                                        isLoadingUser
+                                            ? "${languageLogic.translate('hello')} 👋"
+                                            : "${languageLogic.translate('hello')}, $firstName 👋",
+                                        style: TextStyle(
+                                          color: Colors.white.withOpacity(0.9),
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w500,
+                                          letterSpacing: 0.5,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        // 3. Localized Title "Find your perfect place"
+                                        languageLogic.translate('find_place'),
+                                        style: AppTextStyles.homeHeroTitle,
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(height: 8),
-                                  const Text(
-                                    "Find your\nperfect stay",
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 32,
-                                      height: 1.1,
-                                      fontWeight: FontWeight.bold,
+                                  // --- NOTIFICATION ICON ---
+                                  GestureDetector(
+                                    onTap: () {
+                                      Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                              builder: (_) =>
+                                              const UserNotificationScreen()));
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withOpacity(0.15),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                            color: Colors.white.withOpacity(0.2),
+                                            width: 1),
+                                      ),
+                                      child: const Icon(Icons.notifications_outlined,
+                                          color: Colors.white),
                                     ),
                                   ),
                                 ],
                               ),
-                              // --- NOTIFICATION ICON ---
-                              GestureDetector(
-                                onTap: () {
-                                  Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                          builder: (_) =>
-                                          const UserNotificationScreen()));
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withOpacity(0.15),
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                        color: Colors.white.withOpacity(0.2),
-                                        width: 1),
-                                  ),
-                                  child: const Icon(Icons.notifications_outlined,
-                                      color: Colors.white),
-                                ),
-                              ),
                             ],
                           ),
-                        ],
-                      ),
-                    ),
-
-                    // --- SEARCH CARD ---
-                    Positioned(
-                      left: 24,
-                      right: 24,
-                      top: 160 + MediaQuery.of(context).padding.top,
-                      child: Container(
-                        padding: const EdgeInsets.all(24),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(32),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF007E8F).withOpacity(0.08),
-                              blurRadius: 24,
-                              offset: const Offset(0, 12),
-                            ),
-                          ],
                         ),
-                        child: Column(
-                          children: [
-                            // Date Field
-                            _buildModernInput(
-                              icon: Icons.calendar_today_rounded,
-                              text: checkInDate == null
-                                  ? "Select Dates"
-                                  : "${DateFormat('dd MMM').format(checkInDate!)} - ${DateFormat('dd MMM').format(checkOutDate!)}",
-                              isPlaceholder: checkInDate == null,
-                              onTap: _openTripModal,
-                            ),
-                            const SizedBox(height: 16),
 
-                            // Guest Field
-                            _buildModernInput(
-                              icon: Icons.person_outline_rounded,
-                              text: "$guests guests",
-                              isPlaceholder: false,
-                              onTap: _openTripModal,
-                            ),
-                            const SizedBox(height: 24),
-
-                            // --- SEARCH BUTTON ---
-                            SizedBox(
-                              height: 56,
-                              width: double.infinity,
-                              child: ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: primaryLight,
-                                  shadowColor: primaryLight.withOpacity(0.4),
-                                  elevation: 8,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
+                        // --- SEARCH CARD ---
+                        Positioned(
+                          left: 24,
+                          right: 24,
+                          top: 160 + MediaQuery.of(context).padding.top,
+                          child: Container(
+                            padding: const EdgeInsets.all(24),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(32),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppColors.primaryLight.withOpacity(0.08),
+                                  blurRadius: 24,
+                                  offset: const Offset(0, 12),
                                 ),
-                                onPressed: () {
-                                  // Validation
-                                  if (checkInDate == null ||
-                                      checkOutDate == null) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                            "Please select check-in and check-out dates"),
-                                        behavior: SnackBarBehavior.floating,
-                                      ),
-                                    );
-                                    return;
-                                  }
+                              ],
+                            ),
+                            child: Column(
+                              children: [
+                                // Date Field
+                                _buildModernInput(
+                                  icon: Icons.calendar_today_rounded,
+                                  text: checkInDate == null
+                                      ? languageLogic.translate('select_dates') // Localized
+                                      : "${DateFormat('dd MMM').format(checkInDate!)} - ${DateFormat('dd MMM').format(checkOutDate!)}",
+                                  isPlaceholder: checkInDate == null,
+                                  onTap: _openTripModal,
+                                ),
+                                const SizedBox(height: 16),
 
+                                // Guest Field
+                                _buildModernInput(
+                                  icon: Icons.person_outline_rounded,
+                                  text: "$guests ${languageLogic.translate('guests_label')}", // Localized "guests"
+                                  isPlaceholder: false,
+                                  onTap: _openTripModal,
+                                ),
+
+                                const SizedBox(height: 24),
+
+                                // --- SEARCH BUTTON ---
+                                SizedBox(
+                                  height: 56,
+                                  width: double.infinity,
+                                  child: ElevatedButton(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: AppColors.primaryLight,
+                                      shadowColor:
+                                      AppColors.primaryLight.withOpacity(0.4),
+                                      elevation: 8,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                    ),
+                                    onPressed: () {
+                                      // Validation
+                                      if (checkInDate == null ||
+                                          checkOutDate == null) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              languageLogic.translate('select_dates'), // Reusing "Select dates" as error message
+                                            ),
+                                            behavior: SnackBarBehavior.floating,
+                                          ),
+                                        );
+                                        return;
+                                      }
+
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => SearchResultsScreen(
+                                            checkIn: checkInDate!,
+                                            checkOut: checkOutDate!,
+                                            guests: guests,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    child: Text(
+                                      languageLogic.translate('search_btn'), // Localized
+                                      style: AppTextStyles.buttonText,
+                                    ),
+                                  ),
+                                )
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // --- BROWSE OUR UNIT ---
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          languageLogic.translate('explore_units'), // Localized
+                          style: AppTextStyles.sectionTitle,
+                        ),
+                        InkWell(
+                          onTap: () {
+                            Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (_) => const UserViewAllScreen()));
+                          },
+                          child: Row(
+                            children: [
+                              Text(languageLogic.translate('view_all'), // Localized
+                                  style: const TextStyle(
+                                      color: AppColors.primaryLight,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600)),
+                              const SizedBox(width: 4),
+                              const Icon(Icons.arrow_forward_ios_rounded,
+                                  size: 14, color: AppColors.primaryLight),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // --- HORIZONTAL LIST ---
+                  SizedBox(
+                    height: 280,
+                    child: StreamBuilder<QuerySnapshot>(
+                      stream: _homestayService.streamUnits(limit: 3),
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState ==
+                            ConnectionState.waiting) {
+                          return const Center(
+                              child: CircularProgressIndicator());
+                        }
+                        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                          return Center(
+                              child: Text(languageLogic.translate('no_rooms'))); // Localized
+                        }
+
+                        final docs = snapshot.data!.docs;
+                        return ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          itemCount: docs.length,
+                          itemBuilder: (context, index) {
+                            final room = roomFromUnitDoc(docs[index]);
+
+                            return Padding(
+                              padding: EdgeInsets.only(
+                                  right: index == docs.length - 1 ? 0 : 20),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(24),
+                                onTap: () {
                                   Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (_) => SearchResultsScreen(
-                                        checkIn: checkInDate!,
-                                        checkOut: checkOutDate!,
-                                        guests: guests,
-                                      ),
+                                      builder: (_) =>
+                                          UserUnitDetailScreen(room: room),
                                     ),
                                   );
                                 },
-                                child: const Text(
-                                  "Search Now",
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                    letterSpacing: 0.5,
-                                  ),
+                                child: _roomItem(
+                                  room['imageUrl'],
+                                  room['title'],
+                                  room['floor'],
+                                  "${AppStrings.currencySymbol}${room['pricePerNight']}",
+                                  (room['rating'] ?? 0).toString(),
                                 ),
                               ),
-                            )
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // --- BROWSE OUR UNIT ---
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      "Explore Units",
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.black87,
-                      ),
-                    ),
-                    InkWell(
-                      onTap: () {
-                        Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                                builder: (_) => const UserViewAllScreen()));
-                      },
-                      child: Row(
-                        children: const [
-                          Text("View all",
-                              style: TextStyle(
-                                  color: primaryLight,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600)),
-                          SizedBox(width: 4),
-                          Icon(Icons.arrow_forward_ios_rounded,
-                              size: 14, color: primaryLight),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              // --- HORIZONTAL LIST ---
-              SizedBox(
-                height: 280, // Increased height slightly for better spacing
-                child: StreamBuilder<QuerySnapshot>(
-                  stream: _homestayService.streamUnits(limit: 3),
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                      return const Center(
-                          child: Text("No rooms available yet"));
-                    }
-
-                    final docs = snapshot.data!.docs;
-
-                    return ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      itemCount: docs.length,
-                      itemBuilder: (context, index) {
-                        final room = roomFromUnitDoc(docs[index]);
-
-                        return Padding(
-                          padding: EdgeInsets.only(
-                              right: index == docs.length - 1 ? 0 : 20),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(24),
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      UserUnitDetailScreen(room: room),
-                                ),
-                              );
-                            },
-                            child: _roomItem(
-                              room['imageUrl'],
-                              room['title'],
-                              room['floor'],
-                              "RM${room['pricePerNight']}",
-                              (room['rating'] ?? 0).toString(),
-                            ),
-                          ),
+                            );
+                          },
                         );
                       },
-                    );
-                  },
-                ),
+                    ),
+                  ),
+                  const SizedBox(height: 40),
+                ],
               ),
-              const SizedBox(height: 40),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
   // --- HELPER WIDGETS ---
 
-  // Sleek Input Field
   Widget _buildModernInput({
     required IconData icon,
     required String text,
@@ -405,12 +407,12 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         decoration: BoxDecoration(
-          color: const Color(0xFFF6F8FA), // Cool grey background
+          color: AppColors.inputBackground,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
           children: [
-            Icon(icon, color: const Color(0xFF007E8F), size: 22),
+            Icon(icon, color: AppColors.primaryLight, size: 22),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -418,7 +420,8 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                 style: TextStyle(
                   color: isPlaceholder ? Colors.grey[500] : Colors.black87,
                   fontSize: 16,
-                  fontWeight: isPlaceholder ? FontWeight.normal : FontWeight.w600,
+                  fontWeight:
+                  isPlaceholder ? FontWeight.normal : FontWeight.w600,
                 ),
               ),
             ),
@@ -428,7 +431,6 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
     );
   }
 
-  // Modern Room Card Widget
   Widget _roomItem(
       String img, String name, String floor, String price, String rating) {
     return Container(
@@ -476,7 +478,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                   child: Row(
                     children: [
                       const Icon(Icons.star_rounded,
-                          color: Colors.amber, size: 16),
+                          color: AppColors.ratingStar, size: 16),
                       const SizedBox(width: 4),
                       Text(
                         rating,
@@ -529,14 +531,10 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                   children: [
                     Text(
                       price,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        color: Color(0xFF007E8F),
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: AppTextStyles.priceText,
                     ),
                     Text(
-                      "/night",
+                      languageLogic.translate('per_night'), // Localized
                       style: TextStyle(
                         fontSize: 14,
                         color: Colors.grey[400],

@@ -78,7 +78,7 @@ class HomestayService {
       await favRef.set({
         "unitDocId": unitDocId,
         "title": room["title"],
-        "location": room["location"],
+        "floor": room["floor"],
         "pricePerNight": room["pricePerNight"],
         "rating": room["rating"],
         "thumbnail": room["imageThumb"]?[0] ?? "",
@@ -97,7 +97,7 @@ class HomestayService {
     required String title,
     required String description,
     required double pricePerNight,
-    required String location,
+    required String floor,
     required List<String> facilities,
     required List<File> images,
   }) async {
@@ -120,7 +120,7 @@ class HomestayService {
       'title': title,
       'description': description,
       'pricePerNight': pricePerNight,
-      'location': location,
+      'floor': floor,
       'facilities': facilities,
       'imageThumb': imageUrls,
       'rating': 0.0,
@@ -171,11 +171,11 @@ class HomestayService {
         // Extract key info safely
         String title = data['title'] ?? 'Unknown Homestay';
         double price = (data['pricePerNight'] ?? 0).toDouble();
-        String loc = data['location'] ?? 'Unknown Location';
+        String loc = data['floor'] ?? 'Unknown floor';
 
         sb.writeln("- Name: $title");
         sb.writeln("  Price: RM$price per night");
-        sb.writeln("  Location: $loc");
+        sb.writeln("  Floor: $loc");
         sb.writeln("  ID: ${doc.id}"); // ID helps AI suggest bookings
         sb.writeln("---");
       }

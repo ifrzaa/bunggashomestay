@@ -26,5 +26,12 @@ class NotificationService {
 
     // C. Setup Background Handler
     FirebaseMessaging.onBackgroundMessage(handleBackgroundMessage);
+
+    // Handle Foreground Messages
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      if (message.notification != null) {
+        print('Foreground Message Received: ${message.notification?.title}');
+      }
+    });
   }
 }

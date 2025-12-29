@@ -8,6 +8,14 @@ class AppColors {
   static const Color textDark = Color(0xFF333333);
   static const Color textLight = Color(0xFFFFFFFF);
   static const Color gold = Color(0xFFDAA520);
+
+  //Home Screen
+  static const Color primaryDark = Color(0xFF006D77);
+  static const Color primaryLight = Color(0xFF007E8F);
+  static const Color homeBackground = Color(0xFFFAFAFA); // Off-white
+  static const Color inputBackground = Color(0xFFF6F8FA); // Cool grey
+  static const Color shadowColor = Color(0xFF007E8F); // Used with opacity
+  static const Color ratingStar = Colors.amber;
 }
 
 class AppTextStyles {
@@ -32,6 +40,27 @@ class AppTextStyles {
     fontSize: 14,
     color: AppColors.textDark,
   );
+
+  //Home
+  static const TextStyle homeHeroTitle = TextStyle(
+    fontSize: 32,
+    height: 1.1,
+    fontWeight: FontWeight.bold,
+    color: AppColors.white,
+  );
+
+  static const TextStyle sectionTitle = TextStyle(
+    fontSize: 22,
+    fontWeight: FontWeight.w800,
+    color: Colors.black87,
+  );
+
+  static const TextStyle priceText = TextStyle(
+    fontSize: 18,
+    color: AppColors.primaryLight,
+    fontWeight: FontWeight.w800,
+  );
+
 }
 
 class AppImages {
@@ -56,17 +85,15 @@ class AppStrings {
   static const String logInText = 'Log In';
 
   // Home Page
-  static const String letsStartYourJourney = "Let's start your journey!";
-  static const String date = 'Date';
-  static const String selectDate = 'Select Date';
-  static const String guest = 'Guest';
-  static const String addGuest = 'Add guest';
-  static const String search = 'Search';
-  static const String browseOurRoom = 'Browse our room';
-  static const String viewAll = 'View all';
-  static const String home = 'Home';
-  static const String aiChatbot = 'AI Chatbot';
-  static const String bookings = 'Bookings';
-  static const String profile = 'Profile';
-  static const String perNight = '/night';
+  static const String hello = "Hello";
+  static const String homeTitle = "Find your\nperfect stay";
+  static const String selectDates = "Select Dates";
+  static const String guestsLabel = "guests";
+  static const String searchBtn = "Search Now";
+  static const String dateError = "Please select check-in and check-out dates";
+  static const String exploreUnits = "Explore Units";
+  static const String viewAll = "View all";
+  static const String noRooms = "No rooms available yet";
+  static const String currencySymbol = "RM";
+  static const String perNight = "/night";
 }

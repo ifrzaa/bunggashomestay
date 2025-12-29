@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 // Import your service
 import '/services/booking_service.dart';
 import '/services/pdf_invoice_service.dart';
+// Utils import
+import '/utils/language_helper.dart'; // Import Language Helper
 
 class BookingDetailsScreen extends StatefulWidget {
   final Map<String, dynamic> booking;
@@ -30,17 +32,17 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
     final bool? confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text("Cancel Booking?"),
-        content: const Text("Are you sure you want to cancel this booking? This action cannot be undone."),
+        title: Text(languageLogic.translate('cancel_dialog_title')), // Localized
+        content: Text(languageLogic.translate('cancel_dialog_desc')), // Localized
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text("No, Keep it"),
+            child: Text(languageLogic.translate('keep_booking')), // Localized
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text("Yes, Cancel"),
+            child: Text(languageLogic.translate('confirm_cancel')), // Localized
           ),
         ],
       ),
@@ -60,14 +62,14 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
           _isLoading = false;
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Booking cancelled successfully.")),
+          SnackBar(content: Text(languageLogic.translate('booking_cancelled_msg'))), // Localized
         );
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Failed to cancel: $e")),
+          SnackBar(content: Text("${languageLogic.translate('cancel_failed_msg')}: $e")), // Localized
         );
       }
     }
@@ -100,165 +102,198 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
     final double serviceFee = (widget.booking['serviceFee'] ?? 0).toDouble();
     final double totalPrice = (widget.booking['totalPrice'] ?? 0).toDouble();
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 20, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text("Booking Details", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 18)),
-        centerTitle: false,
-        titleSpacing: 0,
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
-              child: Column(
-                children: [
-                  // 1. Property Summary
-                  _buildPropertyCard(title, image, floor, bedroom, bath, size, pricePerNight),
-                  const SizedBox(height: 16),
+    // Wrap in ListenableBuilder for instant language updates
+    return ListenableBuilder(
+      listenable: languageLogic,
+      builder: (context, child) {
+        return Scaffold(
+          backgroundColor: const Color(0xFFF8F9FA),
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back_ios_new, size: 20, color: Colors.black),
+              onPressed: () => Navigator.pop(context),
+            ),
+            title: Text(
+              languageLogic.translate('booking_details'), // Localized
+              style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 18),
+            ),
+            centerTitle: false,
+            titleSpacing: 0,
+          ),
+          body: Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
+                  child: Column(
+                    children: [
+                      // 1. Property Summary
+                      _buildPropertyCard(title, image, floor, bedroom, bath, size, pricePerNight),
+                      const SizedBox(height: 16),
 
-                  // 2. Status Card
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.grey.shade200),
-                    ),
-                    child: RichText(
-                      text: TextSpan(
-                        style: const TextStyle(fontSize: 16, color: Colors.black, fontWeight: FontWeight.bold),
-                        children: [
-                          const TextSpan(text: "Status: "),
-                          TextSpan(
-                            text: _currentStatus,
-                            style: TextStyle(
-                              color: _currentStatus == 'Approved' ? Colors.green
-                                  : _currentStatus == 'Rejected' || _currentStatus == 'Cancelled' ? Colors.red
-                                  : Colors.orange,
-                            ),
+                      // 2. Status Card
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.grey.shade200),
+                        ),
+                        child: RichText(
+                          text: TextSpan(
+                            style: const TextStyle(fontSize: 16, color: Colors.black, fontWeight: FontWeight.bold),
+                            children: [
+                              TextSpan(text: "${languageLogic.translate('status')}: "), // Localized
+                              TextSpan(
+                                text: _currentStatus, // Status values (Approved/Pending) are usually kept in English or need a separate mapper
+                                style: TextStyle(
+                                  color: _currentStatus == 'Approved'
+                                      ? Colors.green
+                                      : _currentStatus == 'Rejected' || _currentStatus == 'Cancelled'
+                                      ? Colors.red
+                                      : Colors.orange,
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
+                      const SizedBox(height: 16),
 
-                  // 3. Your Booking Details
-                  _buildSectionCard(
-
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text("Your Booking: $displayId", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                        const SizedBox(height: 16),
-                        const Divider(height: 1, color: Color(0xFFEEEEEE)),
-                        const SizedBox(height: 16),
-                        _buildChangeRow("Check-in", checkInStr),
-                        const SizedBox(height: 16),
-                        _buildChangeRow("Checkout", checkOutStr),
-                        const SizedBox(height: 16),
-                        _buildChangeRow("Guest", "$guests guest${guests > 1 ? 's' : ''}"),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // 4. Price Details
-                  _buildSectionCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text("Price details", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                        const SizedBox(height: 16),
-                        const Divider(height: 1, color: Color(0xFFEEEEEE)),
-                        const SizedBox(height: 16),
-                        _buildPriceRow("Price", "RM${pricePerNight.toStringAsFixed(0)} x $nights night"),
-                        const SizedBox(height: 12),
-                        _buildPriceRow("Service fee", "RM${serviceFee.toStringAsFixed(2)}"),
-                        const Padding(padding: EdgeInsets.symmetric(vertical: 12.0), child: Divider()),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      // 3. Your Booking Details
+                      _buildSectionCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text("Total price", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                            Text("RM${totalPrice.toStringAsFixed(0)}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                            Text(
+                              "${languageLogic.translate('your_booking')}: $displayId", // Localized
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                            ),
+                            const SizedBox(height: 16),
+                            const Divider(height: 1, color: Color(0xFFEEEEEE)),
+                            const SizedBox(height: 16),
+                            _buildChangeRow(languageLogic.translate('check_in'), checkInStr),
+                            const SizedBox(height: 16),
+                            _buildChangeRow(languageLogic.translate('check_out'), checkOutStr),
+                            const SizedBox(height: 16),
+                            _buildChangeRow(
+                              languageLogic.translate('guest_simple'), // Localized "Guest"
+                              "$guests ${languageLogic.translate('guests_label')}", // "guests"
+                            ),
                           ],
                         ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // 4. Price Details
+                      _buildSectionCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              languageLogic.translate('price_details'), // Localized
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                            ),
+                            const SizedBox(height: 16),
+                            const Divider(height: 1, color: Color(0xFFEEEEEE)),
+                            const SizedBox(height: 16),
+                            _buildPriceRow(
+                              languageLogic.translate('price_label'), // "Price"
+                              "RM${pricePerNight.toStringAsFixed(0)} x $nights ${languageLogic.translate('night_label')}",
+                            ),
+                            const SizedBox(height: 12),
+                            _buildPriceRow(
+                              languageLogic.translate('service_fee'),
+                              "RM${serviceFee.toStringAsFixed(2)}",
+                            ),
+                            const Padding(padding: EdgeInsets.symmetric(vertical: 12.0), child: Divider()),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  languageLogic.translate('total_price'),
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                ),
+                                Text(
+                                  "RM${totalPrice.toStringAsFixed(0)}",
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // 5. CANCEL BUTTON SECTION
+                      if (isUpcoming && _currentStatus != 'Cancelled' && _currentStatus != 'Completed') ...[
+                        const SizedBox(height: 20),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton(
+                            onPressed: _isLoading ? null : _handleCancellation,
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              side: const BorderSide(color: Colors.red),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              foregroundColor: Colors.red,
+                            ),
+                            child: _isLoading
+                                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.red))
+                                : Text(
+                              languageLogic.translate('cancel_booking'), // Localized
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ),
                       ],
+
+                      const SizedBox(height: 80),
+                    ],
+                  ),
+                ),
+              ),
+
+              // 6. DOWNLOAD INVOICE BUTTON
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: const BoxDecoration(color: Colors.white),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(languageLogic.translate('generating_invoice'))), // Localized
+                      );
+
+                      try {
+                        await _pdfService.generateInvoice(widget.booking);
+                      } catch (e) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text("${languageLogic.translate('invoice_error')}: $e")), // Localized
+                        );
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF007E8F),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      elevation: 0,
+                    ),
+                    child: Text(
+                      languageLogic.translate('download_invoice'), // Localized
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                     ),
                   ),
-
-                  // 5. CANCEL BUTTON SECTION
-                  // Logic: Must be upcoming AND not already cancelled/completed
-                  if (isUpcoming && _currentStatus != 'Cancelled' && _currentStatus != 'Completed') ...[
-                    const SizedBox(height: 20),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton(
-                        onPressed: _isLoading ? null : _handleCancellation,
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          side: const BorderSide(color: Colors.red),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          foregroundColor: Colors.red,
-                        ),
-                        child: _isLoading
-                            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.red))
-                            : const Text("Cancel Booking", style: TextStyle(fontWeight: FontWeight.bold)),
-                      ),
-                    ),
-                  ],
-
-                  const SizedBox(height: 80),
-                ],
-              ),
-            ),
-          ),
-
-          // 6. DOWNLOAD INVOICE BUTTON
-
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: const BoxDecoration(color: Colors.white),
-            child: SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton(
-                onPressed: () async {
-                  // Show loading indicator
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text("Generating Invoice...")),
-                  );
-
-                  try {
-                    // Call the service with your booking data
-                    await _pdfService.generateInvoice(widget.booking);
-                  } catch (e) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text("Error generating invoice: $e")),
-                    );
-                  }
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF007E8F),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  elevation: 0,
                 ),
-                child: const Text("Download Invoice", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -291,9 +326,9 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    _buildIconText(Icons.bed, "$bedroom room"),
+                    _buildIconText(Icons.bed, "$bedroom ${languageLogic.translate('room_label')}"),
                     const SizedBox(width: 10),
-                    _buildIconText(Icons.bathtub_outlined, "$bath bath"),
+                    _buildIconText(Icons.bathtub_outlined, "$bath ${languageLogic.translate('bath_label')}"),
                     const SizedBox(width: 10),
                     _buildIconText(Icons.home_outlined, "$size m²"),
                   ],
@@ -303,7 +338,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                   text: TextSpan(
                     children: [
                       TextSpan(text: "RM${price.toStringAsFixed(0)}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.black)),
-                      const TextSpan(text: "/night", style: TextStyle(color: Colors.grey, fontSize: 11)),
+                      TextSpan(text: languageLogic.translate('per_night'), style: const TextStyle(color: Colors.grey, fontSize: 11)),
                     ],
                   ),
                 ),

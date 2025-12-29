@@ -3,8 +3,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 
-//screen import
+// Screen import
 import 'user_bookingdetails_screen.dart';
+// Utils import
+import '/utils/language_helper.dart';
 
 class UserBookingScreen extends StatefulWidget {
   const UserBookingScreen({super.key});
@@ -18,119 +20,141 @@ class _UserBookingScreenState extends State<UserBookingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text("Bookings", style: TextStyle(fontWeight: FontWeight.bold)),
-        centerTitle: true,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          children: [
-            // Custom Toggle Button
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.grey[200],
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  _buildTabButton("Upcoming", isUpcoming),
-                  _buildTabButton("Past", !isUpcoming),
-                ],
-              ),
+    // 1. Listen to language changes
+    return ListenableBuilder(
+      listenable: languageLogic,
+      builder: (context, child) {
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(
+              languageLogic.translate('bookings_title'), // Integrated
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 20),
+            centerTitle: true,
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+          ),
+          body: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              children: [
+                // Custom Toggle Button
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.grey[200],
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      // Updated to use translations
+                      _buildTabButton(languageLogic.translate('upcoming'), isUpcoming),
+                      _buildTabButton(languageLogic.translate('past'), !isUpcoming),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
 
-            // List of Bookings
-            Expanded(
-              child: StreamBuilder<QuerySnapshot>(
-                stream: FirebaseFirestore.instance
+                // List of Bookings
+                Expanded(
+                  child: StreamBuilder<QuerySnapshot>(
+                    stream: FirebaseFirestore.instance
                     .collection('bookings')
-                    .where(
-                  'userId',
-                  isEqualTo: FirebaseAuth.instance.currentUser!.uid,
-                )
-                    .orderBy('createdAt', descending: true)
-                    .snapshots(),
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
+                        .where(
+                      'userId',
+                      isEqualTo: FirebaseAuth.instance.currentUser!.uid,
+                    )
+                        .orderBy('createdAt', descending: true)
+                        .snapshots(),
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
 
-                  if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                    return const Center(child: Text("No bookings found"));
-                  }
+                      if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                        return Center(
+                          child: Text(languageLogic.translate('no_bookings')), // Integrated
+                        );
+                      }
 
-                  final bookings = snapshot.data!.docs;
-                  final now = DateTime.now();
+                      final bookings = snapshot.data!.docs;
+                      final now = DateTime.now();
 
-                  // 🔹 Filter upcoming / past
-                  final filteredBookings = bookings.where((doc) {
-                    // Safety check for null checkOut date
-                    if (doc.data() is Map<String, dynamic> && (doc.data() as Map<String, dynamic>)['checkOut'] == null) return false;
+                      // 🔹 Filter upcoming / past
+                      final filteredBookings = bookings.where((doc) {
+                        if (doc.data() is Map<String, dynamic> &&
+                            (doc.data() as Map<String, dynamic>)['checkOut'] == null) return false;
 
-                    final checkOut = (doc['checkOut'] as Timestamp).toDate();
-                    return isUpcoming
-                        ? checkOut.isAfter(now)
-                        : checkOut.isBefore(now);
-                  }).toList();
+                       final checkOut = (doc['checkOut'] as Timestamp).toDate(); // [cite: 307]
+                        return isUpcoming
+                            ? checkOut.isAfter(now)
+                            : checkOut.isBefore(now);
+                      }).toList();
 
-                  if (filteredBookings.isEmpty) {
-                    return Center(
-                      child: Text(
-                        isUpcoming ? "No upcoming bookings" : "No past bookings",
-                      ),
-                    );
-                  }
+                      if (filteredBookings.isEmpty) {
+                        return Center(
+                          child: Text(
+                            isUpcoming
+                                ? languageLogic.translate('no_upcoming') // Integrated
+                                : languageLogic.translate('no_past'),    // Integrated
+                          ),
+                        );
+                      }
 
-                  return ListView.builder(
-                    itemCount: filteredBookings.length,
-                    itemBuilder: (context, index) {
-                      final doc = filteredBookings[index];
-                      final data = doc.data() as Map<String, dynamic>;
+                      return ListView.builder(
+                        itemCount: filteredBookings.length,
+                        itemBuilder: (context, index) {
+                          final doc = filteredBookings[index];
+                          final data = doc.data() as Map<String, dynamic>;
 
-                      final String realDocId = doc.id;
-                      final String displayId = data['bookingIdDisplay'] ?? doc.id;
-                      final String savedImage = data['unitImage'] ?? '';
-                      // Safety check for dates
-                      final checkIn = data['checkIn'] != null ? (data['checkIn'] as Timestamp).toDate() : DateTime.now();
-                      final checkOut = data['checkOut'] != null ? (data['checkOut'] as Timestamp).toDate() : DateTime.now();
+                          final String realDocId = doc.id;
+                          final String displayId = data['bookingIdDisplay'] ?? doc.id;
+                          final String savedImage = data['unitImage'] ?? '';
+                          final checkIn = data['checkIn'] != null
+                              ? (data['checkIn'] as Timestamp).toDate()
+                              : DateTime.now();
+                          final checkOut = data['checkOut'] != null
+                              ? (data['checkOut'] as Timestamp).toDate()
+                              : DateTime.now();
 
-                      // Prepare the data package
-                      final Map<String, dynamic> bookingData = Map.from(data);
-                      bookingData['docId'] = realDocId;
-                      bookingData['bookingIdDisplay'] = displayId;
+                          final Map<String, dynamic> bookingData = Map.from(data);
+                          bookingData['docId'] = realDocId;
+                          bookingData['bookingIdDisplay'] = displayId;
 
-                      return _buildBookingCard(
-                        displayId: displayId, // FIXED: Matches parameter name
-                        title: data['unitTitle'] ?? 'Untitled',
-                        date: "${DateFormat('MMM dd, yyyy').format(checkIn)} - ${DateFormat('MMM dd, yyyy').format(checkOut)}",
-                        imageUrl: savedImage.isNotEmpty
-                            ? savedImage
+                          return _buildBookingCard(
+                            displayId: displayId,
+                            title: data['unitTitle'] ?? 'Untitled',
+                            date: "${DateFormat('MMM dd, yyyy').format(checkIn)} - ${DateFormat('MMM dd, yyyy').format(checkOut)}",
+                            imageUrl: savedImage.isNotEmpty
+                                ? savedImage
                             : "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267",
-
-                        // Pass the prepared map
-                        bookingData: bookingData,
+                            bookingData: bookingData,
+                          );
+                        },
                       );
                     },
-                  );
-                },
-              ),
-            )
-          ],
-        ),
-      ),
+                  ),
+                )
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
   Widget _buildTabButton(String text, bool isActive) {
+    // Logic remains the same, but text passed in is now translated
     return Expanded(
       child: GestureDetector(
         onTap: () {
-          if ((text == "Upcoming" && !isUpcoming) || (text == "Past" && isUpcoming)) {
+          // IMPORTANT: Logic check must compare against TRANSLATED strings if using text
+          // OR better yet, pass an index/enum.
+          // However, since we are toggling a boolean `isUpcoming`, we can simplify:
+
+          // If we tap the "Upcoming" tab (index 0 logic) and we are currently on "Past"
+          bool isTabUpcoming = (text == languageLogic.translate('upcoming'));
+
+          if ((isTabUpcoming && !isUpcoming) || (!isTabUpcoming && isUpcoming)) {
             setState(() => isUpcoming = !isUpcoming);
           }
         },
@@ -182,9 +206,12 @@ class _UserBookingScreenState extends State<UserBookingScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text("Booking ID: $displayId", style: const TextStyle(fontWeight: FontWeight.bold)), // FIXED: Used displayId
+                      // Integrated Keys
+                      Text("${languageLogic.translate('booking_id')}: $displayId",
+                          style: const TextStyle(fontWeight: FontWeight.bold)),
                       const SizedBox(height: 8),
-                      Text("Booking Date: $date", style: TextStyle(color: Colors.grey[600], fontSize: 12)),
+                      Text("${languageLogic.translate('booking_date')}: $date",
+                          style: TextStyle(color: Colors.grey[600], fontSize: 12)),
                       const SizedBox(height: 8),
                       Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                     ],
@@ -200,7 +227,6 @@ class _UserBookingScreenState extends State<UserBookingScreen> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      // We can pass bookingData directly because we added 'docId' in ListView.builder
                       builder: (_) => BookingDetailsScreen(booking: bookingData),
                     ),
                   );
@@ -210,7 +236,7 @@ class _UserBookingScreenState extends State<UserBookingScreen> {
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
-                child: const Text("View Details"),
+                child: Text(languageLogic.translate('view_details')), // Integrated
               ),
             )
           ],

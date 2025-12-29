@@ -3,9 +3,10 @@ import 'package:flutter/gestures.dart';
 
 // Service import
 import '/services/homestay_service.dart';
-//Screen import
+// Screen import
 import 'user_reqbooking_screen.dart';
-
+// Utils import
+import '/utils/language_helper.dart'; // Import Language Helper
 
 class UserUnitDetailScreen extends StatefulWidget {
   final Map<String, dynamic> room;
@@ -13,20 +14,22 @@ class UserUnitDetailScreen extends StatefulWidget {
   final DateTime? checkOut;
   final int? guests;
 
-  const UserUnitDetailScreen({super.key, required this.room, this.checkIn,
+  const UserUnitDetailScreen({
+    super.key,
+    required this.room,
+    this.checkIn,
     this.checkOut,
-    this.guests});
+    this.guests,
+  });
 
   @override
   State<UserUnitDetailScreen> createState() => _UserUnitDetailScreenState();
-
 }
 
 class _UserUnitDetailScreenState extends State<UserUnitDetailScreen> {
   final HomestayService _homestayService = HomestayService();
   bool isFavorite = false;
 
-  //Favourite function
   @override
   void initState() {
     super.initState();
@@ -36,23 +39,30 @@ class _UserUnitDetailScreenState extends State<UserUnitDetailScreen> {
   void checkIfFavorite() async {
     final unitDocId = widget.room["docId"];
     if (unitDocId == null) return;
-
     final result = await _homestayService.isFavorite(unitDocId);
-
     if (!mounted) return;
     setState(() => isFavorite = result);
   }
 
-
-
   void toggleFavorite() async {
     try {
       final result = await _homestayService.toggleFavorite(room: widget.room);
-
       if (!mounted) return;
       setState(() => isFavorite = result);
     } catch (e) {
       debugPrint("Toggle favorite failed: $e");
+    }
+  }
+
+  // Helper to translate facility codes to readable text
+  String _translateFacility(String code) {
+    switch (code) {
+      case "Wifi": return languageLogic.translate('wifi');
+      case "Pool": return languageLogic.translate('pool');
+      case "Beach": return languageLogic.translate('beach');
+      case "AC": return languageLogic.translate('ac');
+      case "Gym": return languageLogic.translate('gym');
+      default: return code;
     }
   }
 
@@ -66,159 +76,165 @@ class _UserUnitDetailScreenState extends State<UserUnitDetailScreen> {
       "Gym": Icons.fitness_center,
     };
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: Stack(
-        children: [
-          // Scrollable Content
-      SingleChildScrollView(
-      child: ConstrainedBox(
-      constraints: BoxConstraints(
-          minHeight: MediaQuery.of(context).size.height,
-    ),
-    child: IntrinsicHeight(
-    child: Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-    _ImageGallery(images: widget.room["imageThumb"] ?? []),
+    // 1. Wrap with ListenableBuilder
+    return ListenableBuilder(
+      listenable: languageLogic,
+      builder: (context, child) {
+        return Scaffold(
+          backgroundColor: Colors.white,
+          body: Stack(
+            children: [
+              SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: MediaQuery.of(context).size.height,
+                  ),
+                  child: IntrinsicHeight(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _ImageGallery(images: widget.room["imageThumb"] ?? []),
+                        Padding(
+                          padding: const EdgeInsets.all(20.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Title and Favorite Header
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    widget.room["title"] ?? languageLogic.translate('untitled_unit'), // Localized
+                                    style: const TextStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.black87,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    icon: Icon(
+                                      isFavorite ? Icons.favorite : Icons.favorite_border,
+                                      color: Colors.redAccent,
+                                    ),
+                                    onPressed: toggleFavorite,
+                                  )
+                                ],
+                              ),
 
-    Padding(
-    padding: const EdgeInsets.all(20.0),
-    child: Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-                      // 2. Title and Favorite Header
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            widget.room["title"] ?? "Untitled Unit",
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black87,
-                            ),
+                              // Location
+                              const SizedBox(height: 8),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(Icons.location_on_outlined, size: 20, color: Colors.grey),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      widget.room["floor"] ?? languageLogic.translate('no_location'), // Localized
+                                      style: TextStyle(color: Colors.grey[600], height: 1.3),
+                                    ),
+                                  ),
+                                ],
+                              ),
+
+                              // Rating
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  const Icon(Icons.star, color: Colors.amber, size: 18),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    "${widget.room["rating"] ?? "0"}  •  ${widget.room["reviews"] ?? 0} ${languageLogic.translate('reviews')}", // Localized
+                                    style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black87),
+                                  )
+                                ],
+                              ),
+
+                              const SizedBox(height: 24),
+
+                              // Property Facilities
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    languageLogic.translate('property_facilities'), // Localized
+                                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 15),
+                              Wrap(
+                                spacing: 20,
+                                runSpacing: 12,
+                                children: (widget.room["facilities"] as List<dynamic>? ?? [])
+                                    .map((f) => _buildFacilityIcon(
+                                  facilityIcons[f] ?? Icons.help_outline,
+                                  _translateFacility(f), // Use translator helper
+                                ))
+                                    .toList(),
+                              ),
+
+                              const SizedBox(height: 24),
+
+                              // Description
+                              Text(
+                                languageLogic.translate('description'), // Localized
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(height: 12),
+
+                              // Stats Row
+                              Row(
+                                children: [
+                                  _buildStatItem(Icons.bed, "${widget.room["bedroom"]}"),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    languageLogic.translate('bedrooms'), // Localized
+                                    style: const TextStyle(color: Colors.grey, fontSize: 12),
+                                  ),
+                                  const SizedBox(width: 20),
+                                  _buildStatItem(Icons.bathtub_outlined, "${widget.room["bath"]}"),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    languageLogic.translate('bath'), // Localized
+                                    style: const TextStyle(color: Colors.grey, fontSize: 12),
+                                  ),
+                                  const SizedBox(width: 20),
+                                  _buildStatItem(Icons.square_foot, "${widget.room["sqroot"]}"),
+                                  const SizedBox(width: 4),
+                                  const Text("m²", style: TextStyle(color: Colors.grey, fontSize: 12)),
+                                ],
+                              ),
+                              const SizedBox(height: 16),
+                              _ExpandableText(text: widget.room["desc"] ?? ""),
+                            ],
                           ),
-                          IconButton(
-                            icon: Icon(
-                              isFavorite ? Icons.favorite : Icons.favorite_border,
-                              color: Colors.redAccent,
-                            ),
-                            onPressed: toggleFavorite,
-                          )
-                        ],
-                      ),
-
-                      // 3. Location
-                      const SizedBox(height: 8),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(Icons.location_on_outlined, size: 20, color: Colors.grey),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              widget.room["floor"] ?? "No location provided",
-                                style: TextStyle(color: Colors.grey[600], height: 1.3),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      // 4. Rating
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Icon(Icons.star, color: Colors.amber, size: 18),
-                          Icon(Icons.star, color: Colors.amber, size: 18),
-                          Icon(Icons.star, color: Colors.amber, size: 18),
-                          Icon(Icons.star, color: Colors.amber, size: 18),
-                          Icon(Icons.star, color: Colors.amber, size: 18),
-                          SizedBox(width: 8),
-                          Text(
-                            "${widget.room["rating"] ?? "0"}  •  ${widget.room["reviews"] ?? 0} reviews",
-                            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black87),
-                          )
-                        ],
-                      ),
-
-                      const SizedBox(height: 24),
-
-                      // 5. Property Facilities
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text("Property Facilities", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                      const SizedBox(height: 15),
-                      Wrap(
-                        spacing: 20,      // horizontal spacing
-                        runSpacing: 12,   // vertical spacing if wrapped
-                        children: (widget.room["facilities"] as List<dynamic>? ?? [])
-                            .map((f) => _buildFacilityIcon(
-                          facilityIcons[f] ?? Icons.help_outline,
-                          f,
-                        ))
-                            .toList(),
-                      ),
-
-                      const SizedBox(height: 24),
-
-                      // 6. Description
-                      const Text("Description", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 12),
-                      // Stats Row
-                      Row(
-                        children: [
-                          _buildStatItem(Icons.bed, "${widget.room["bedroom"]}"),
-                          const SizedBox(width: 4),
-                          const Text("bedrooms",
-                              style: TextStyle(color: Colors.grey, fontSize: 12)),
-
-                          const SizedBox(width: 20),
-                          _buildStatItem(Icons.bathtub_outlined, "${widget.room["bath"]}"),
-                          const SizedBox(width: 4),
-                          const Text("bath",
-                              style: TextStyle(color: Colors.grey, fontSize: 12)),
-
-                          const SizedBox(width: 20),
-                          _buildStatItem(Icons.square_foot, "${widget.room["sqroot"]}"),
-                          const SizedBox(width: 4),
-                          const Text("m²",
-                              style: TextStyle(color: Colors.grey, fontSize: 12)),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      _ExpandableText(text: widget.room["desc"] ?? ""),
-                    ],
+                        ),
+                        const SizedBox(height: 120),
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 120), // space for bottom bar
-              ],
-            ),
+              ),
+
+              // Top Action Buttons
+              Positioned(
+                top: 50,
+                left: 20,
+                right: 20,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _buildCircleIconButton(Icons.arrow_back_ios_new, () => Navigator.pop(context)),
+                    _buildCircleIconButton(Icons.share_outlined, () {}),
+                  ],
+                ),
+              ),
+            ],
           ),
-         ),
-      ),
-
-          // Top Action Buttons (Back & Share) floating on image
-          Positioned(
-            top: 50,
-            left: 20,
-            right: 20,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _buildCircleIconButton(Icons.arrow_back_ios_new, () => Navigator.pop(context)),
-                _buildCircleIconButton(Icons.share_outlined, () {}),
-              ],
-            ),
-          ),
-
-
-        ],
-      ),
-      bottomNavigationBar: _buildBottomBar(context, widget.room),
+          bottomNavigationBar: _buildBottomBar(context, widget.room),
+        );
+      },
     );
   }
 
@@ -262,68 +278,78 @@ class _UserUnitDetailScreenState extends State<UserUnitDetailScreen> {
       ],
     );
   }
-}
 
-Widget _buildBottomBar(BuildContext context, room) {
-  return Container(
-    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      boxShadow: [
-        BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, -3)),
-      ],
-    ),
-    child: SafeArea(
-      child: Row(
-        children: [
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text("Price", style: TextStyle(color: Colors.grey, fontSize: 12)),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text("RM${room["pricePerNight"] ?? 0}",
-                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                  const SizedBox(width: 4),
-                  const Text("/night",
-                      style: TextStyle(color: Colors.grey, fontSize: 12)),
-                ],
-              ),
-            ],
-          ),
-          const Spacer(),
-          SizedBox(
-            height: 50,
-            width: 160,
-            child: ElevatedButton(
-              onPressed: () {Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => RequestBookingScreen(room: room)),
-                  );
-                },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF457B86),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
-                elevation: 0,
-              ),
-              child: Text("Book Now",
-                  style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                  )),
-            ),
-          )
+  Widget _buildBottomBar(BuildContext context, Map<String, dynamic> room) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        boxShadow: [
+          BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, -3)),
         ],
       ),
-    ),
-  );
+      child: SafeArea(
+        child: Row(
+          children: [
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  languageLogic.translate('price_label'), // Localized
+                  style: const TextStyle(color: Colors.grey, fontSize: 12),
+                ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      "RM${room["pricePerNight"] ?? 0}",
+                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      languageLogic.translate('per_night'), // Localized "/night"
+                      style: const TextStyle(color: Colors.grey, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const Spacer(),
+            SizedBox(
+              height: 50,
+              width: 160,
+              child: ElevatedButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => RequestBookingScreen(room: room)),
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF457B86),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
+                  elevation: 0,
+                ),
+                child: Text(
+                  languageLogic.translate('book_now'), // Localized
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            )
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-//ExpendableText
+// ExpandableText
 class _ExpandableText extends StatefulWidget {
   final String text;
 
@@ -339,41 +365,52 @@ class _ExpandableTextState extends State<_ExpandableText> {
   @override
   Widget build(BuildContext context) {
     final fullText = widget.text.trim();
+    if (fullText.isEmpty) return const SizedBox.shrink();
+
     final int cutoff = (fullText.length / 2).floor();
-    final String previewText = fullText.substring(0, cutoff);
+    final String previewText = fullText.length > 50 ? fullText.substring(0, cutoff) : fullText;
+    final bool isLongText = fullText.length > 50;
 
     final displayText = expanded ? fullText : "$previewText...";
 
-    return RichText(
-      text: TextSpan(
-        style: TextStyle(
-          color: Colors.grey[700],
-          fontSize: 14,
-          height: 1.5,
-        ),
-        children: [
-          TextSpan(text: displayText),
-
-          TextSpan(
-            text: expanded ? " Read less" : " Read more",
-            style: const TextStyle(
-              color: Color(0xFF457B86),
-              fontWeight: FontWeight.bold,
+    // Use ListenableBuilder here too so "Read more" translates instantly
+    return ListenableBuilder(
+      listenable: languageLogic,
+      builder: (context, child) {
+        return RichText(
+          text: TextSpan(
+            style: TextStyle(
+              color: Colors.grey[700],
+              fontSize: 14,
+              height: 1.5,
             ),
-            recognizer: TapGestureRecognizer()
-              ..onTap = () {
-                setState(() {
-                  expanded = !expanded;
-                });
-              },
+            children: [
+              TextSpan(text: isLongText ? displayText : fullText),
+              if (isLongText)
+                TextSpan(
+                  text: expanded
+                      ? " ${languageLogic.translate('read_less')}"
+                      : " ${languageLogic.translate('read_more')}",
+                  style: const TextStyle(
+                    color: Color(0xFF457B86),
+                    fontWeight: FontWeight.bold,
+                  ),
+                  recognizer: TapGestureRecognizer()
+                    ..onTap = () {
+                      setState(() {
+                        expanded = !expanded;
+                      });
+                    },
+                ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
 
-//Image Thumbnail
+// Image Thumbnail
 class _ImageGallery extends StatefulWidget {
   final List images;
 
@@ -389,6 +426,7 @@ class _ImageGalleryState extends State<_ImageGallery> {
   @override
   Widget build(BuildContext context) {
     final images = widget.images;
+    if (images.isEmpty) return const SizedBox(height: 350, child: Center(child: Icon(Icons.image_not_supported)));
 
     return SizedBox(
       height: 350,

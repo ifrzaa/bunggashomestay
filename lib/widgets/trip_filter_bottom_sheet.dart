@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-
+import '/utils/language_helper.dart'; // Import Language Helper
 
 // ======================================================================
 //   TRIP FILTER BOTTOM SHEET (DATE RANGE + GUESTS)
@@ -56,127 +56,133 @@ class _TripFilterBottomSheetState extends State<TripFilterBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.85,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      child: Column(
-        children: [
-          // Handle
-          const Padding(
-            padding: EdgeInsets.only(top: 12, bottom: 10),
-            child: SizedBox(
-              width: 42,
-              height: 5,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Colors.black26,
-                  borderRadius: BorderRadius.all(Radius.circular(100)),
+    // 1. Wrap with ListenableBuilder to listen for language changes
+    return ListenableBuilder(
+      listenable: languageLogic,
+      builder: (context, child) {
+        return Container(
+          height: MediaQuery.of(context).size.height * 0.85,
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: Column(
+            children: [
+              // Handle
+              const Padding(
+                padding: EdgeInsets.only(top: 12, bottom: 10),
+                child: SizedBox(
+                  width: 42,
+                  height: 5,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.black26,
+                      borderRadius: BorderRadius.all(Radius.circular(100)),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
 
-          // Title + Close
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  "When’s your trip?",
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: const Icon(Icons.close, size: 26),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 15),
-
-          // Segmented control
-          _buildSegmentedControl(),
-
-          const SizedBox(height: 15),
-
-          // Content
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: currentTab == 2
-                  ? _buildGuestSelector()
-                  : _buildCalendar(),
-            ),
-          ),
-
-          // Footer buttons
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () {
-                      setState(() {
-                        checkIn = null;
-                        checkOut = null;
-                        adults = 1;
-                        children = 0;
-                        infants = 0;
-                      });
-                    },
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: const Text(
-                      "Clear",
-                      style: TextStyle(
-                        fontSize: 16,
+              // Title + Close
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      languageLogic.translate('trip_title'), // Localized
+                      style: const TextStyle(
+                        fontSize: 20,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                  ),
+                    GestureDetector(
+                      onTap: () => Navigator.pop(context),
+                      child: const Icon(Icons.close, size: 26),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () {
-                      widget.onApply(checkIn, checkOut, totalGuests);
-                      Navigator.pop(context);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF007E8F),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+              ),
+
+              const SizedBox(height: 15),
+
+              // Segmented control
+              _buildSegmentedControl(),
+
+              const SizedBox(height: 15),
+
+              // Content
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: currentTab == 2
+                      ? _buildGuestSelector()
+                      : _buildCalendar(),
+                ),
+              ),
+
+              // Footer buttons
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          setState(() {
+                            checkIn = null;
+                            checkOut = null;
+                            adults = 1;
+                            children = 0;
+                            infants = 0;
+                          });
+                        },
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: Text(
+                          languageLogic.translate('clear'), // Localized
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                     ),
-                    child: const Text(
-                      "Done",
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () {
+                          widget.onApply(checkIn, checkOut, totalGuests);
+                          Navigator.pop(context);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF007E8F),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: Text(
+                          languageLogic.translate('done'), // Localized
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -191,9 +197,9 @@ class _TripFilterBottomSheetState extends State<TripFilterBottomSheet> {
       ),
       child: Row(
         children: [
-          _segmentItem("Check-in", 0),
-          _segmentItem("Checkout", 1),
-          _segmentItem("Guest", 2),
+          _segmentItem(languageLogic.translate('check_in'), 0), // Localized
+          _segmentItem(languageLogic.translate('check_out'), 1), // Localized
+          _segmentItem(languageLogic.translate('guest'), 2), // Localized
         ],
       ),
     );
@@ -262,8 +268,9 @@ class _TripFilterBottomSheetState extends State<TripFilterBottomSheet> {
                 },
                 icon: const Icon(Icons.chevron_left),
               ),
+              // Use current Locale for correct month name
               Text(
-                DateFormat('MMMM yyyy').format(visibleMonth),
+                DateFormat('MMMM yyyy', languageLogic.currentLocale.languageCode).format(visibleMonth),
                 style:
                 const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
               ),
@@ -285,19 +292,19 @@ class _TripFilterBottomSheetState extends State<TripFilterBottomSheet> {
 
         const SizedBox(height: 8),
 
-        // Weekday row
+        // Weekday row (Localized)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: const [
-              WeekdayLabel("Sun"),
-              WeekdayLabel("Mon"),
-              WeekdayLabel("Tue"),
-              WeekdayLabel("Wed"),
-              WeekdayLabel("Thu"),
-              WeekdayLabel("Fri"),
-              WeekdayLabel("Sat"),
+            children: [
+              WeekdayLabel(languageLogic.translate('sun')),
+              WeekdayLabel(languageLogic.translate('mon')),
+              WeekdayLabel(languageLogic.translate('tue')),
+              WeekdayLabel(languageLogic.translate('wed')),
+              WeekdayLabel(languageLogic.translate('thu')),
+              WeekdayLabel(languageLogic.translate('fri')),
+              WeekdayLabel(languageLogic.translate('sat')),
             ],
           ),
         ),
@@ -407,8 +414,8 @@ class _TripFilterBottomSheetState extends State<TripFilterBottomSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           GuestRow(
-            label: "Adults",
-            subtitle: "Ages 13 or above",
+            label: languageLogic.translate('adults'), // Localized
+            subtitle: languageLogic.translate('adults_desc'), // Localized
             initialCount: adults,
             onChanged: (value) {
               setState(() => adults = value);
@@ -416,8 +423,8 @@ class _TripFilterBottomSheetState extends State<TripFilterBottomSheet> {
           ),
           const SizedBox(height: 15),
           GuestRow(
-            label: "Children",
-            subtitle: "Ages 2-12",
+            label: languageLogic.translate('children'), // Localized
+            subtitle: languageLogic.translate('children_desc'), // Localized
             initialCount: children,
             onChanged: (value) {
               setState(() => children = value);
@@ -425,8 +432,8 @@ class _TripFilterBottomSheetState extends State<TripFilterBottomSheet> {
           ),
           const SizedBox(height: 15),
           GuestRow(
-            label: "Infants",
-            subtitle: "Under 2",
+            label: languageLogic.translate('infants'), // Localized
+            subtitle: languageLogic.translate('infants_desc'), // Localized
             initialCount: infants,
             onChanged: (value) {
               setState(() => infants = value);

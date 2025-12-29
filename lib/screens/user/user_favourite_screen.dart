@@ -4,8 +4,12 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 // Service import
 import '/services/homestay_service.dart';
-//Screen Import
+// Widgets import
+import '/widgets/unit_widgets.dart';
+// Screen Import
 import 'user_unit_details.dart';
+// Utils Import (Don't forget this!)
+import '/utils/language_helper.dart';
 
 class FavoritesScreen extends StatelessWidget {
   FavoritesScreen({super.key});
@@ -15,179 +19,112 @@ class FavoritesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
 
-
     if (user == null) {
-      return const Scaffold(
-        body: Center(child: Text("Please log in first")),
+      // Also wrap this in ListenableBuilder so the message translates immediately
+      return ListenableBuilder(
+        listenable: languageLogic,
+        builder: (context, child) {
+          return Scaffold(
+            body: Center(
+              child: Text(languageLogic.translate('please_login')), // Integrated
+            ),
+          );
+        },
       );
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          "My Favorites",
-          style: TextStyle(
-            color: Colors.black,
-            fontWeight: FontWeight.bold,
+    // Wrap the main UI in ListenableBuilder to listen for language changes
+    return ListenableBuilder(
+      listenable: languageLogic,
+      builder: (context, child) {
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(
+              languageLogic.translate('favorite'), // Integrated (uses existing key)
+              style: const TextStyle(
+                color: Colors.black,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            backgroundColor: Colors.white,
+            elevation: 0,
+            centerTitle: true,
+            iconTheme: const IconThemeData(color: Colors.black),
           ),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: true,
-        iconTheme: const IconThemeData(color: Colors.black),
-      ),
+          body: StreamBuilder<QuerySnapshot>(
+            stream: _homestayService.streamFavorites(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
 
-      body: StreamBuilder<QuerySnapshot>(
-        stream: _homestayService.streamFavorites(),
+              if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                return Center(
+                  child: Text(
+                    languageLogic.translate('no_favorites'), // Integrated
+                    style: const TextStyle(fontSize: 18, color: Colors.grey),
+                  ),
+                );
+              }
 
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+              final favDocs = snapshot.data!.docs;
 
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-            return const Center(
-              child: Text(
-                "No favorites added yet ❤️",
-                style: TextStyle(fontSize: 18, color: Colors.grey),
-              ),
-            );
-          }
+              return ListView.builder(
+                padding: const EdgeInsets.all(20),
+                itemCount: favDocs.length,
+                itemBuilder: (context, index) {
+                  final doc = favDocs[index];
+                  final data = doc.data() as Map<String, dynamic>;
 
-          final favDocs = snapshot.data!.docs;
+                  final cardData = {
+                    ...data,
+                    "imageUrl": data["thumbnail"],
+                    "floor": data["floor"],
+                    "title": data["title"],
+                  };
 
-          return ListView.builder(
-            padding: const EdgeInsets.all(20),
-            itemCount: favDocs.length,
-            itemBuilder: (context, index) {
-              final doc = favDocs[index];
-              final data = doc.data() as Map<String, dynamic>;
+                  return UnitCard(
+                    room: cardData,
+                    onTap: () async {
+                      try {
+                        final unitDocId = data["unitDocId"];
+                        final unitSnap = await _homestayService.getUnitById(unitDocId);
 
-              return _favoriteCard(context, data);
-            },
-          );
-        },
-      ),
-    );
-  }
+                        if (!context.mounted) return;
 
-  Widget _favoriteCard( BuildContext context,
-      Map<String, dynamic> room,
-      ) {
-    String img = room["thumbnail"] ?? "";
-    String name = room["title"] ?? "Unnamed Room";
-    String floor = room["location"] ?? "";
-    String price = room["pricePerNight"].toString();
-    String rating = room["rating"].toString();
+                        if (!unitSnap.exists) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(languageLogic.translate('unit_not_found')), // Integrated
+                            ),
+                          );
+                          return;
+                        }
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(20),
-      onTap: () async {
-        try {
-          final unitDocId = room["unitDocId"];
+                        final unitData = unitSnap.data() as Map<String, dynamic>;
 
-          final unitSnap = await _homestayService.getUnitById(unitDocId);
-
-          if (!unitSnap.exists) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text("This unit no longer exists")),
-            );
-            return;
-          }
-
-          final unitData = unitSnap.data() as Map<String, dynamic>;
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => UserUnitDetailScreen(
-                room: {
-                  "docId": unitSnap.id,
-                  ...unitData,
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => UserUnitDetailScreen(
+                              room: {
+                                "docId": unitSnap.id,
+                                ...unitData,
+                              },
+                            ),
+                          ),
+                        );
+                      } catch (e) {
+                        debugPrint("Failed to open unit: $e");
+                      }
+                    },
+                  );
                 },
-              ),
-            ),
-          );
-        } catch (e) {
-          debugPrint("Failed to open unit: $e");
-        }
+              );
+            },
+          ),
+        );
       },
-
-
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 10),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // IMAGE
-            ClipRRect(
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(20),
-                topRight: Radius.circular(20),
-              ),
-              child: Image.network(
-                img,
-                height: 180,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  height: 180,
-                  color: Colors.grey[300],
-                  alignment: Alignment.center,
-                  child: const Icon(Icons.image_not_supported),
-                ),
-              ),
-            ),
-
-            // DETAILS
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name,
-                      style: const TextStyle(
-                          fontSize: 20, fontWeight: FontWeight.bold)),
-
-                  const SizedBox(height: 6),
-
-                  Row(
-                    children: [
-                      const Icon(Icons.place, size: 18, color: Colors.grey),
-                      const SizedBox(width: 6),
-                      Text(floor, style: const TextStyle(color: Colors.grey)),
-                    ],
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  Row(
-                    children: [
-                      Text(
-                        "RM$price / night",
-                        style: const TextStyle(
-                          fontSize: 16,
-                          color: Colors.teal,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const Spacer(),
-                      const Icon(Icons.star, color: Colors.amber, size: 20),
-                      Text(rating),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

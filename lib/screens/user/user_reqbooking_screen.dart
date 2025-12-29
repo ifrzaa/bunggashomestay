@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
-//For payment proof upload + convert
+import 'package:firebase_auth/firebase_auth.dart';
+// For payment proof upload + convert
 import 'dart:convert';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
-//Widget Import
+// Widget Import
 import '/widgets/trip_filter_bottom_sheet.dart';
-//Screen import
+// Utils import
+import '/utils/notification_helper.dart';
+import '/utils/language_helper.dart'; // Import Language Helper
+// Screen import
 import 'booking_submitted_screen.dart';
-//Service import
+// Service import
 import '/services/booking_service.dart';
-
 
 class RequestBookingScreen extends StatefulWidget {
   final Map<String, dynamic> room;
@@ -19,16 +22,17 @@ class RequestBookingScreen extends StatefulWidget {
   @override
   State<RequestBookingScreen> createState() => _RequestBookingScreenState();
 }
+
 class _RequestBookingScreenState extends State<RequestBookingScreen> {
-  //Checkin/Checkout variables
+  // Checkin/Checkout variables
   DateTime? checkIn;
   DateTime? checkOut;
   int guests = 1;
   double serviceFee = 2.0;
 
-  //Payment proof upload variables
-  File? paymentImageFile;      // for preview
-  String? paymentProofBase64;  // what we save to Firestore
+  // Payment proof upload variables
+  File? paymentImageFile; // for preview
+  String? paymentProofBase64; // what we save to Firestore
   bool pickingPayment = false; // optional UX
 
   int get nights {
@@ -41,7 +45,7 @@ class _RequestBookingScreenState extends State<RequestBookingScreen> {
     return (price * nights) + serviceFee;
   }
 
-  //Trip Modal
+  // Trip Modal
   void _openTripModal() {
     showModalBottomSheet(
       context: context,
@@ -66,7 +70,7 @@ class _RequestBookingScreenState extends State<RequestBookingScreen> {
     );
   }
 
-  //Payment upload function
+  // Payment upload function
   Future<void> _pickPaymentProof() async {
     try {
       setState(() => pickingPayment = true);
@@ -84,11 +88,10 @@ class _RequestBookingScreenState extends State<RequestBookingScreen> {
       final base64Str = base64Encode(bytes);
 
       // simple safety check (Firestore doc limit ~1MB)
-      // base64 makes data bigger (~33%), so keep it modest
       if (base64Str.length > 800000) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Image too large. Please choose a smaller screenshot.")),
+          SnackBar(content: Text(languageLogic.translate('image_too_large'))), // Localized
         );
         return;
       }
@@ -102,227 +105,241 @@ class _RequestBookingScreenState extends State<RequestBookingScreen> {
     }
   }
 
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA), // Light grey background for contrast
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 20, color: Colors.black),
-          onPressed: () {
-            Navigator.pop(context);
-          },
-        ),
-        title: const Text(
-          "Request booking",
-          style: TextStyle(
-            color: Colors.black,
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
+    // Wrap in ListenableBuilder for translations
+    return ListenableBuilder(
+      listenable: languageLogic,
+      builder: (context, child) {
+        return Scaffold(
+          backgroundColor: const Color(0xFFF8F9FA), // Light grey background
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back_ios_new, size: 20, color: Colors.black),
+              onPressed: () {
+                Navigator.pop(context);
+              },
+            ),
+            title: Text(
+              languageLogic.translate('request_booking'), // Localized
+              style: const TextStyle(
+                color: Colors.black,
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
+              ),
+            ),
+            centerTitle: false,
+            titleSpacing: 0,
           ),
-        ),
-        centerTitle: false,
-        titleSpacing: 0,
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                children: [
-                  // 1. Property Card
-                  _buildPropertyCard(),
-                  const SizedBox(height: 20),
+          body: Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    children: [
+                      // 1. Property Card
+                      _buildPropertyCard(),
+                      const SizedBox(height: 20),
 
-                  // 2. Your Booking Section
-                  _buildSectionContainer(
-                    title: "Your Booking",
-                    child: Column(
-                      children: [
-                        _buildBookingRow(
-                          "Check-in",
-                          checkIn == null
-                              ? "Select date"
-                              : "${checkIn!.day}/${checkIn!.month}/${checkIn!.year}",
-                          showChange: true,
-                          onTap: _openTripModal,
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        _buildBookingRow(
-                          "Checkout",
-                          checkOut == null
-                              ? "Select date"
-                              : "${checkOut!.day}/${checkOut!.month}/${checkOut!.year}",
-                          showChange: true,
-                          onTap: _openTripModal,
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        _buildBookingRow(
-                          "Guests",
-                          "$guests guest${guests > 1 ? "s" : ""}",
-                          showChange: true,
-                          onTap: _openTripModal,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // 3. Price Details Section
-                  _buildSectionContainer(
-                    title: "Price details",
-                    child: Column(
-                      children: [
-                        _buildPriceRow(
-                          "Price",
-                          "RM${widget.room["pricePerNight"]} x $nights night",
-                        ),
-
-                        _buildPriceRow("Service fee", "RM$serviceFee"),
-
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 12.0),
-                          child: Divider(),
-                        ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      // 2. Your Booking Section
+                      _buildSectionContainer(
+                        title: languageLogic.translate('your_booking'), // Localized
+                        child: Column(
                           children: [
-                            Text("Total Price", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                            _buildBookingRow(
+                              languageLogic.translate('check_in'), // Localized
+                              checkIn == null
+                                  ? languageLogic.translate('select_date') // Localized
+                                  : "${checkIn!.day}/${checkIn!.month}/${checkIn!.year}",
+                              showChange: true,
+                              onTap: _openTripModal,
                             ),
-                            Text("RM${totalPrice.toStringAsFixed(0)}", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+
+                            const SizedBox(height: 16),
+
+                            _buildBookingRow(
+                              languageLogic.translate('check_out'), // Localized
+                              checkOut == null
+                                  ? languageLogic.translate('select_date') // Localized
+                                  : "${checkOut!.day}/${checkOut!.month}/${checkOut!.year}",
+                              showChange: true,
+                              onTap: _openTripModal,
+                            ),
+
+                            const SizedBox(height: 16),
+
+                            _buildBookingRow(
+                              languageLogic.translate('guest_simple'), // Localized "Guest"
+                              "$guests ${languageLogic.translate('guests_label')}", // "guests"
+                              showChange: true,
+                              onTap: _openTripModal,
                             ),
                           ],
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // 4. Payment / Upload Section
-                  _buildSectionContainer(
-                    title: "Payment",
-                    trailing: const Text(
-                      "Show QR/Bank Details",
-                      style: TextStyle(
-                        decoration: TextDecoration.underline,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
                       ),
-                    ),
-                    child: Column(
-                      children: [
-                        const SizedBox(height: 10),
-                        const Text(
-                          "Upload your proof of payment",
-                          style: TextStyle(color: Colors.grey, fontSize: 13),
-                        ),
-                        const SizedBox(height: 16),
-                        GestureDetector(
-                          onTap: pickingPayment ? null : _pickPaymentProof,
-                          child: Container(
-                            height: 150,
-                            width: double.infinity,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF9F9F9),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: Colors.grey.shade300),
+                      const SizedBox(height: 20),
+
+                      // 3. Price Details Section
+                      _buildSectionContainer(
+                        title: languageLogic.translate('price_details'), // Localized
+                        child: Column(
+                          children: [
+                            _buildPriceRow(
+                              languageLogic.translate('price_label'), // "Price"
+                              "RM${widget.room["pricePerNight"]} x $nights ${languageLogic.translate('night_label')}", // "night"
                             ),
-                            child: pickingPayment
-                                ? const Center(child: CircularProgressIndicator())
-                                : (paymentImageFile == null)
-                                ? Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
+
+                            _buildPriceRow(
+                                languageLogic.translate('service_fee'), // Localized
+                                "RM$serviceFee"
+                            ),
+
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 12.0),
+                              child: Divider(),
+                            ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Container(
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    color: Colors.grey.shade300,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(Icons.image, color: Colors.white, size: 24),
-                                ),
-                                const SizedBox(height: 8),
                                 Text(
-                                  "Select file",
-                                  style: TextStyle(color: Colors.grey.shade500, fontSize: 14),
+                                  languageLogic.translate('total_price'), // Localized
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                ),
+                                Text(
+                                  "RM${totalPrice.toStringAsFixed(0)}",
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                                 ),
                               ],
-                            )
-                                : ClipRRect(
-                              borderRadius: BorderRadius.circular(18),
-                              child: Image.file(
-                                paymentImageFile!,
-                                fit: BoxFit.cover,
-                                width: double.infinity,
-                              ),
                             ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+
+                      // 4. Payment / Upload Section
+                      _buildSectionContainer(
+                        title: languageLogic.translate('payment'), // Localized
+                        trailing: Text(
+                          languageLogic.translate('show_qr'), // Localized
+                          style: const TextStyle(
+                            decoration: TextDecoration.underline,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87,
                           ),
                         ),
-                        const SizedBox(height: 10),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20), // Extra space at bottom of scroll
-                ],
-              ),
-            ),
-          ),
-
-          // 5. Bottom Bar
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
-                  blurRadius: 10,
-                  offset: const Offset(0, -5),
-                ),
-              ],
-            ),
-            child: SafeArea(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                   Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text("Total amount", style: TextStyle(color: Colors.grey, fontSize: 12)),
-                      Text("RM${totalPrice.toStringAsFixed(0)}", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                        child: Column(
+                          children: [
+                            const SizedBox(height: 10),
+                            Text(
+                              languageLogic.translate('upload_proof'), // Localized
+                              style: const TextStyle(color: Colors.grey, fontSize: 13),
+                            ),
+                            const SizedBox(height: 16),
+                            GestureDetector(
+                              onTap: pickingPayment ? null : _pickPaymentProof,
+                              child: Container(
+                                height: 150,
+                                width: double.infinity,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF9F9F9),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: Colors.grey.shade300),
+                                ),
+                                child: pickingPayment
+                                    ? const Center(child: CircularProgressIndicator())
+                                    : (paymentImageFile == null)
+                                    ? Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        color: Colors.grey.shade300,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(Icons.image, color: Colors.white, size: 24),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      languageLogic.translate('select_file'), // Localized
+                                      style: TextStyle(color: Colors.grey.shade500, fontSize: 14),
+                                    ),
+                                  ],
+                                )
+                                    : ClipRRect(
+                                  borderRadius: BorderRadius.circular(18),
+                                  child: Image.file(
+                                    paymentImageFile!,
+                                    fit: BoxFit.cover,
+                                    width: double.infinity,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
                     ],
                   ),
-                  ElevatedButton(
-                    onPressed: _submitBooking,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF007E8F), // Teal color
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
-                    ),
-                    child: const Text(
-                      "Submit Booking",
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
+
+              // 5. Bottom Bar
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.05),
+                      blurRadius: 10,
+                      offset: const Offset(0, -5),
+                    ),
+                  ],
+                ),
+                child: SafeArea(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(languageLogic.translate('total_amount'), // Localized
+                              style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                          Text("RM${totalPrice.toStringAsFixed(0)}",
+                              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                      ElevatedButton(
+                        onPressed: _submitBooking,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF007E8F), // Teal color
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
+                        ),
+                        child: Text(
+                          languageLogic.translate('submit_booking'), // Localized
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -330,60 +347,84 @@ class _RequestBookingScreenState extends State<RequestBookingScreen> {
   Future<void> _submitBooking() async {
     final BookingService _bookingService = BookingService();
 
-      if (checkIn == null || checkOut == null || nights == 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Please select valid dates")),
-        );
-        return;
-      }
-
-      if (paymentProofBase64 == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Please upload payment proof")),
-        );
-        return;
-      }
-
-      try {
-        await _bookingService.createBooking(
-          room: widget.room,
-          checkIn: checkIn!,
-          checkOut: checkOut!,
-          nights: nights,
-          guests: guests,
-          serviceFee: serviceFee,
-          totalPrice: totalPrice,
-          paymentProofBase64: paymentProofBase64!,
-        );
-
-        if (!mounted) return;
-
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => BookingSubmittedScreen(bookingData: {
-            'unitTitle': widget.room['title'],
-            'unitFloor': widget.room['floor'],
-            'unitBedroom': widget.room['bedroom'],
-            'checkIn': checkIn,
-            'checkOut': checkOut,
-            'guests': guests,
-          },)),
-        );
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Booking request submitted")),
-        );
-      } catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Failed to submit booking: $e")),
-        );
-      }
+    if (checkIn == null || checkOut == null || nights == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(languageLogic.translate('please_select_dates'))), // Localized
+      );
+      return;
     }
 
-    // --- Widgets ---
+    if (paymentProofBase64 == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(languageLogic.translate('please_upload_proof'))), // Localized
+      );
+      return;
+    }
+
+    try {
+      await _bookingService.createBooking(
+        room: widget.room,
+        checkIn: checkIn!,
+        checkOut: checkOut!,
+        nights: nights,
+        guests: guests,
+        serviceFee: serviceFee,
+        totalPrice: totalPrice,
+        paymentProofBase64: paymentProofBase64!,
+      );
+
+      final currentUser = FirebaseAuth.instance.currentUser!;
+
+      // A. Notify Guest (You)
+      await sendNotification(
+          userId: currentUser.uid,
+          title: "Booking Submitted",
+          body: "Request for ${widget.room['title']} is pending host approval.",
+          type: "booking",
+          imageUrl: widget.room['imageUrl']);
+
+      // B. Notify Host
+      String hostId = widget.room['hostId'] ?? widget.room['ownerId'] ?? '';
+      if (hostId.isNotEmpty) {
+        await sendNotification(
+            userId: hostId,
+            title: "New Booking Request",
+            body: "Guest ${currentUser.displayName ?? ''} wants to book ${widget.room['title']}.",
+            type: "offer",
+            imageUrl: widget.room['imageUrl']);
+      }
+
+      if (!mounted) return;
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => BookingSubmittedScreen(
+              bookingData: {
+                'unitTitle': widget.room['title'],
+                'unitFloor': widget.room['floor'],
+                'unitBedroom': widget.room['bedroom'],
+                'checkIn': checkIn,
+                'checkOut': checkOut,
+                'guests': guests,
+              },
+            )),
+      );
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(languageLogic.translate('booking_submitted'))), // Localized
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("${languageLogic.translate('booking_failed')}: $e")), // Localized
+      );
+    }
+  }
+
+  // --- Widgets ---
   Widget _buildPropertyCard() {
-    final title = widget.room["title"] ?? "Untitled Unit";
-    final location = widget.room["floor"] ?? "No location";
+    final title = widget.room["title"] ?? languageLogic.translate('untitled_unit'); // Localized
+    final location = widget.room["floor"] ?? languageLogic.translate('no_location'); // Localized
     final price = widget.room["pricePerNight"] ?? 0;
     final img = widget.room["imageUrl"] ?? "";
 
@@ -403,7 +444,7 @@ class _RequestBookingScreenState extends State<RequestBookingScreen> {
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: Image.network(
-             img,
+              img,
               width: 100,
               height: 100,
               fit: BoxFit.cover,
@@ -416,16 +457,16 @@ class _RequestBookingScreenState extends State<RequestBookingScreen> {
               children: [
                 Text(
                   title,
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                 ),
                 const SizedBox(height: 4),
                 Text(location, style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
                 const SizedBox(height: 16),
                 Row(
                   children: [
-                    _buildIconText(Icons.bed, "$bedrooms room"),
+                    _buildIconText(Icons.bed, "$bedrooms ${languageLogic.translate('room_label')}"), // Localized
                     const SizedBox(width: 10),
-                    _buildIconText(Icons.bathtub_outlined, "$bath bath"),
+                    _buildIconText(Icons.bathtub_outlined, "$bath ${languageLogic.translate('bath_label')}"), // Localized
                     const SizedBox(width: 10),
                     _buildIconText(Icons.home_outlined, "$size m²"),
                   ],
@@ -436,11 +477,11 @@ class _RequestBookingScreenState extends State<RequestBookingScreen> {
                     children: [
                       TextSpan(
                         text: "RM$price",
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.black),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.black),
                       ),
                       TextSpan(
-                        text: "/night",
-                        style: TextStyle(color: Colors.grey, fontSize: 11),
+                        text: languageLogic.translate('per_night'), // Localized
+                        style: const TextStyle(color: Colors.grey, fontSize: 11),
                       ),
                     ],
                   ),
@@ -475,7 +516,7 @@ class _RequestBookingScreenState extends State<RequestBookingScreen> {
               if (trailing != null) trailing,
             ],
           ),
-          const SizedBox(height: 16), // Divider line in screenshot looks like space + divider or just space
+          const SizedBox(height: 16),
           const Divider(height: 1, color: Color(0xFFEEEEEE)),
           const SizedBox(height: 16),
           child,
@@ -501,19 +542,17 @@ class _RequestBookingScreenState extends State<RequestBookingScreen> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 const SizedBox(height: 4),
-                Text(value,
-                    style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+                Text(value, style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
               ],
             ),
             if (showChange)
               GestureDetector(
                 onTap: onTap,
-                child: const Text(
-                  "Change",
-                  style: TextStyle(
+                child: Text(
+                  languageLogic.translate('change'), // Localized
+                  style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 12,
                     decoration: TextDecoration.underline,
