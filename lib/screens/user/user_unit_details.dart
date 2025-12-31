@@ -5,8 +5,10 @@ import 'package:flutter/gestures.dart';
 import '/services/homestay_service.dart';
 // Screen import
 import 'user_reqbooking_screen.dart';
+import 'reviews_screen.dart';
 // Utils import
-import '/utils/language_helper.dart'; // Import Language Helper
+import '/utils/language_helper.dart';
+import '/utils/constants.dart';
 
 class UserUnitDetailScreen extends StatefulWidget {
   final Map<String, dynamic> room;
@@ -139,15 +141,34 @@ class _UserUnitDetailScreenState extends State<UserUnitDetailScreen> {
 
                               // Rating
                               const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  const Icon(Icons.star, color: Colors.amber, size: 18),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    "${widget.room["rating"] ?? "0"}  •  ${widget.room["reviews"] ?? 0} ${languageLogic.translate('reviews')}", // Localized
-                                    style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black87),
-                                  )
-                                ],
+                              GestureDetector(
+                                onTap: () {
+                                  // Navigate to Reviews Screen
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      // Pass the unit's ID so we load the correct reviews
+                                      builder: (_) => ReviewsScreen(unitId: widget.room["docId"]),
+                                    ),
+                                  );
+                                },
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.star, color: Colors.amber, size: 18),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      // Display Rating and Review Count
+                                      "${widget.room["rating"] ?? "0"}  •  ${widget.room["reviews"] ?? 0} ${languageLogic.translate('reviews')}",
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.black87,
+                                        decoration: TextDecoration.underline, // Add underline to look clickable
+                                      ),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    const Icon(Icons.arrow_forward_ios, size: 12, color: Colors.grey), // Arrow hint
+                                  ],
+                                ),
                               ),
 
                               const SizedBox(height: 24),
@@ -304,7 +325,7 @@ class _UserUnitDetailScreenState extends State<UserUnitDetailScreen> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      "RM${room["pricePerNight"] ?? 0}",
+                      "${AppStrings.currencySymbol}${(room['pricePerNight'] as num).toStringAsFixed(0)}",
                       style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(width: 4),

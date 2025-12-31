@@ -2,11 +2,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:image_picker/image_picker.dart';
 
 class HostManageUnitsScreen extends StatefulWidget {
   const HostManageUnitsScreen({super.key});
-
   @override
   State<HostManageUnitsScreen> createState() => _HostManageUnitsScreenState();
 }
@@ -14,14 +14,13 @@ class HostManageUnitsScreen extends StatefulWidget {
 class _HostManageUnitsScreenState extends State<HostManageUnitsScreen> {
   final Color primaryTeal = const Color(0xFF007E8F);
 
-  // Function to handle unit deletion
-  Future<void> _deleteRoom(String docId) async {
+  Future<void> _deleteUnit(String docId) async {
     bool confirm = await showDialog(
       context: context,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text("Delete Unit"),
-        content: const Text("Are you sure you want to delete this room? This action cannot be undone."),
+        content: const Text("Are you sure you want to delete this unit?"),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -37,7 +36,7 @@ class _HostManageUnitsScreenState extends State<HostManageUnitsScreen> {
 
     if (confirm) {
       try {
-        await FirebaseFirestore.instance.collection('rooms').doc(docId).delete();
+        await FirebaseFirestore.instance.collection('units').doc(docId).delete();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text("Unit deleted successfully"), backgroundColor: Colors.black87),
@@ -59,18 +58,21 @@ class _HostManageUnitsScreenState extends State<HostManageUnitsScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
-      builder: (context) => const AddRoomForm(),
+      builder: (context) => const AddUnitForm(),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return const Scaffold(body: Center(child: Text("Please login")));
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0.5,
-        title: const Text("Room", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black)),
+        title: const Text("My Units", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black)),
         centerTitle: true,
         actions: [
           Padding(
@@ -87,7 +89,8 @@ class _HostManageUnitsScreenState extends State<HostManageUnitsScreen> {
       ),
       body: StreamBuilder<QuerySnapshot>(
           stream: FirebaseFirestore.instance
-              .collection('rooms')
+              .collection('units')
+              .where('hostId', isEqualTo: user.uid)
               .orderBy('createdAt', descending: true)
               .snapshots(),
           builder: (context, snapshot) {
@@ -100,21 +103,26 @@ class _HostManageUnitsScreenState extends State<HostManageUnitsScreen> {
               itemBuilder: (context, index) {
                 var doc = snapshot.data!.docs[index];
                 var d = doc.data() as Map<String, dynamic>;
-                return _buildRoomCard(
-                    doc.id, // Pass ID for deletion
-                    d['name'] ?? "Homestay",
-                    d['bedroomType'] ?? "Standard",
-                    "RM${d['price']}",
-                    d['facilities'] ?? "",
+
+                List<dynamic> facilities = d['facilities'] ?? [];
+                String facString = facilities.join(", ");
+
+                return _buildUnitCard(
+                    doc.id,
+                    d['title'] ?? "Untitled",
+                    d['floor'] ?? "Unknown Floor",
+                    "RM${d['pricePerNight'] ?? 0}",
+                    facString,
                     d['imageUrl'] ?? "",
-                    d['rating']?.toString() ?? "4.8");
+                    d['rating']?.toString() ?? "New"
+                );
               },
             );
           }),
     );
   }
 
-  Widget _buildRoomCard(String docId, String title, String floor, String price, String facilities, String imgUrl, String rating) {
+  Widget _buildUnitCard(String docId, String title, String floor, String price, String facilities, String imgUrl, String rating) {
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
       decoration: BoxDecoration(
@@ -130,14 +138,13 @@ class _HostManageUnitsScreenState extends State<HostManageUnitsScreen> {
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
                 child: imgUrl.isNotEmpty
                     ? Image.network(imgUrl, height: 200, width: double.infinity, fit: BoxFit.cover)
-                    : Container(height: 200, color: Colors.grey[200], child: const Icon(Icons.image, size: 50)),
+                    : Container(height: 200, width: double.infinity, color: Colors.grey[200], child: const Icon(Icons.image, size: 50)),
               ),
-              // Delete Button
               Positioned(
                 top: 12,
                 right: 12,
                 child: GestureDetector(
-                  onTap: () => _deleteRoom(docId),
+                  onTap: () => _deleteUnit(docId),
                   child: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
@@ -188,60 +195,100 @@ class _HostManageUnitsScreenState extends State<HostManageUnitsScreen> {
   }
 }
 
-// AddRoomForm class stays the same as your provided code
-class AddRoomForm extends StatefulWidget {
-  const AddRoomForm({super.key});
-
+// ---------------------------------------------------------
+// UPDATED ADD FORM: SUPPORTS MULTI-IMAGE UPLOAD
+// ---------------------------------------------------------
+class AddUnitForm extends StatefulWidget {
+  const AddUnitForm({super.key});
   @override
-  State<AddRoomForm> createState() => _AddRoomFormState();
+  State<AddUnitForm> createState() => _AddUnitFormState();
 }
 
-class _AddRoomFormState extends State<AddRoomForm> {
-  final TextEditingController _nameController = TextEditingController();
+class _AddUnitFormState extends State<AddUnitForm> {
+  final TextEditingController _titleController = TextEditingController();
+  final TextEditingController _priceController = TextEditingController();
+  final TextEditingController _floorController = TextEditingController();
+  final TextEditingController _sqrootController = TextEditingController();
   final TextEditingController _bedroomCountController = TextEditingController();
   final TextEditingController _bedroomTypeController = TextEditingController();
-  final TextEditingController _priceController = TextEditingController();
+  final TextEditingController _bathController = TextEditingController();
   final TextEditingController _descController = TextEditingController();
 
-  File? _image;
+  // Changed to List<File> for multiple images
+  List<File> _selectedImages = [];
   bool _isSaving = false;
 
-  final List<String> _facilitiesList = ["Aircond", "Kitchen", "Wifi", "Karaoke Set"];
+  final List<String> _facilitiesList = ["Aircond", "Kitchen", "Wifi", "Karaoke Set", "Pool", "Parking"];
   final List<String> _selectedFacilities = [];
 
-  Future<void> _pickImage() async {
-    final res = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1200, imageQuality: 80);
-    if (res != null) setState(() => _image = File(res.path));
+  // Updated to pickMultiImage
+  Future<void> _pickImages() async {
+    final List<XFile> images = await ImagePicker().pickMultiImage(imageQuality: 70, maxWidth: 1000);
+
+    if (images.isNotEmpty) {
+      setState(() {
+        _selectedImages.addAll(images.map((x) => File(x.path)).toList());
+      });
+    }
+  }
+
+  void _removeImage(int index) {
+    setState(() {
+      _selectedImages.removeAt(index);
+    });
   }
 
   Future<void> _handleSave() async {
-    if (_image == null || _nameController.text.isEmpty || _priceController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Please fill all required fields and pick an image")));
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    if (_selectedImages.isEmpty || _titleController.text.isEmpty || _priceController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Please select at least one image, title, and price.")));
       return;
     }
 
     setState(() => _isSaving = true);
     try {
-      String fileName = DateTime.now().millisecondsSinceEpoch.toString();
-      Reference ref = FirebaseStorage.instance.ref().child('rooms/$fileName');
-      UploadTask uploadTask = ref.putFile(_image!);
-      TaskSnapshot snapshot = await uploadTask;
-      String url = await snapshot.ref.getDownloadURL();
+      List<String> downloadUrls = [];
 
-      await FirebaseFirestore.instance.collection('rooms').add({
-        'name': _nameController.text,
-        'bedrooms': int.tryParse(_bedroomCountController.text) ?? 1,
+      // 1. Loop through all selected images and upload them
+      for (var imgFile in _selectedImages) {
+        String fileName = "${DateTime.now().millisecondsSinceEpoch}_${downloadUrls.length}";
+        Reference ref = FirebaseStorage.instance.ref().child('units/$fileName');
+
+        await ref.putFile(imgFile);
+        String url = await ref.getDownloadURL();
+        downloadUrls.add(url);
+      }
+
+      // 2. Save to Firestore
+      await FirebaseFirestore.instance.collection('units').add({
+        'id': '',
+        'hostId': user.uid,
+        'ownerId': user.uid,
+
+        'title': _titleController.text,
+        'desc': _descController.text,
+        'floor': _floorController.text,
         'bedroomType': _bedroomTypeController.text,
-        'facilities': _selectedFacilities.join(", "),
-        'price': double.tryParse(_priceController.text) ?? 0.0,
-        'description': _descController.text,
-        'imageUrl': url,
-        'status': 'Available',
+
+        // The first uploaded image becomes the main 'imageUrl'
+        'imageUrl': downloadUrls.first,
+
+        // All images are stored in 'imageThumb' array for galleries
+        'imageThumb': downloadUrls,
+
+        'pricePerNight': double.tryParse(_priceController.text) ?? 0.0,
+        'bedroom': int.tryParse(_bedroomCountController.text) ?? 1,
+        'bath': int.tryParse(_bathController.text) ?? 1,
+        'sqroot': int.tryParse(_sqrootController.text) ?? 0,
+        'rating': 0.0,
+        'facilities': _selectedFacilities,
         'createdAt': FieldValue.serverTimestamp(),
       });
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Room saved successfully!"), backgroundColor: Colors.green));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Unit added successfully!"), backgroundColor: Colors.green));
         Navigator.pop(context);
       }
     } catch (e) {
@@ -262,21 +309,110 @@ class _AddRoomFormState extends State<AddRoomForm> {
           children: [
             Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(10)))),
             const SizedBox(height: 20),
-            const Text("Add New Room", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const Text("Add New Unit", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 20),
-            GestureDetector(
-              onTap: _pickImage,
-              child: Container(
-                height: 140, width: double.infinity,
-                decoration: BoxDecoration(color: const Color(0xFFF2FBFC), border: Border.all(color: const Color(0xFF007E8F), style: BorderStyle.solid), borderRadius: BorderRadius.circular(12)),
-                child: _image != null
-                    ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(_image!, fit: BoxFit.cover))
-                    : const Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.link, color: Color(0xFF007E8F)), Text("Upload Room Photo", style: TextStyle(color: Color(0xFF007E8F), fontWeight: FontWeight.bold))]),
+
+            // --- UPDATED IMAGE PICKER UI ---
+            SizedBox(
+              height: 120,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: _selectedImages.length + 1, // +1 for the "Add" button
+                itemBuilder: (context, index) {
+                  // The first item is the "Add" button
+                  if (index == 0) {
+                    return GestureDetector(
+                      onTap: _pickImages,
+                      child: Container(
+                        width: 100,
+                        margin: const EdgeInsets.only(right: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF2FBFC),
+                          border: Border.all(color: const Color(0xFF007E8F)),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.add_photo_alternate, color: Color(0xFF007E8F)),
+                            const SizedBox(height: 4),
+                            Text(_selectedImages.isEmpty ? "Add Photos" : "Add More",
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 12, color: Color(0xFF007E8F), fontWeight: FontWeight.bold)
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+
+                  // Display Selected Images
+                  final imgIndex = index - 1;
+                  return Stack(
+                    children: [
+                      Container(
+                        width: 100,
+                        margin: const EdgeInsets.only(right: 10),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          image: DecorationImage(
+                            image: FileImage(_selectedImages[imgIndex]),
+                            fit: BoxFit.cover,
+                          ),
+                          border: imgIndex == 0 ? Border.all(color: Colors.orange, width: 3) : null, // Main Image Highlight
+                        ),
+                      ),
+                      // 'Main' Tag for first image
+                      if (imgIndex == 0)
+                        Positioned(
+                          bottom: 0, left: 0, right: 10,
+                          child: Container(
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            decoration: const BoxDecoration(
+                                color: Colors.orange,
+                                borderRadius: BorderRadius.vertical(bottom: Radius.circular(9))
+                            ),
+                            child: const Text("MAIN", style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                          ),
+                        ),
+                      // Remove Button
+                      Positioned(
+                        top: 2, right: 12,
+                        child: GestureDetector(
+                          onTap: () => _removeImage(imgIndex),
+                          child: Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                            child: const Icon(Icons.close, size: 16, color: Colors.red),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
-            _input("Unit Name", _nameController, "Enter Name"),
-            _input("Bedrooms (Number)", _bedroomCountController, "e.g. 2", kb: TextInputType.number),
-            _input("Bedroom Type", _bedroomTypeController, "e.g. Standard"),
+            // -------------------------------
+
+            _input("Unit Title", _titleController, "e.g. Sunset Homestay"),
+            Row(
+              children: [
+                Expanded(child: _input("Price (RM)", _priceController, "150", kb: TextInputType.number)),
+                const SizedBox(width: 10),
+                Expanded(child: _input("Size (sqft)", _sqrootController, "800", kb: TextInputType.number)),
+              ],
+            ),
+            Row(
+              children: [
+                Expanded(child: _input("Bedrooms", _bedroomCountController, "2", kb: TextInputType.number)),
+                const SizedBox(width: 10),
+                Expanded(child: _input("Baths", _bathController, "1", kb: TextInputType.number)),
+              ],
+            ),
+            _input("Bedroom Type", _bedroomTypeController, "e.g. 1 Queen, 2 Single"),
+            _input("Floor Level", _floorController, "e.g. 1st Floor / Ground"),
+
             const SizedBox(height: 15),
             const Text("Facilities", style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
@@ -295,15 +431,16 @@ class _AddRoomFormState extends State<AddRoomForm> {
                 );
               }).toList(),
             ),
-            _input("Price", _priceController, "Amount in RM", kb: TextInputType.number),
-            _input("Description", _descController, "Details...", lines: 3),
+
+            _input("Description", _descController, "Enter details...", lines: 3),
+
             const SizedBox(height: 25),
             SizedBox(
               width: double.infinity, height: 55,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF007E8F), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)), elevation: 0),
                 onPressed: _isSaving ? null : _handleSave,
-                child: _isSaving ? const CircularProgressIndicator(color: Colors.white) : const Text("Save", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
+                child: _isSaving ? const CircularProgressIndicator(color: Colors.white) : const Text("Save Unit", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
               ),
             )
           ],
@@ -316,9 +453,9 @@ class _AddRoomFormState extends State<AddRoomForm> {
     return Padding(
       padding: const EdgeInsets.only(top: 15),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
+        Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
         const SizedBox(height: 5),
-        TextField(controller: c, keyboardType: kb, maxLines: lines, decoration: InputDecoration(hintText: hint, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
+        TextField(controller: c, keyboardType: kb, maxLines: lines, decoration: InputDecoration(hintText: hint, contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
       ]),
     );
   }

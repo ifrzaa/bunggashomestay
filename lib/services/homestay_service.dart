@@ -185,4 +185,66 @@ class HomestayService {
       return "System Info: Error retrieving homestay data for AI.";
     }
   }
+
+  // ==================================================
+  // PART D: REVIEWS SYSTEM
+  // ==================================================
+
+  /// Stream reviews for a specific unit
+  Stream<QuerySnapshot> streamReviews(String unitId) {
+    return _firestore
+        .collection('units')
+        .doc(unitId)
+        .collection('reviews')
+        .orderBy('createdAt', descending: true)
+        .snapshots();
+  }
+
+  /// Add a review and update the Unit's average rating
+  Future<void> addReview({
+    required String unitId,
+    required double rating,
+    required String comment,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) throw Exception("User must be logged in to review");
+
+    final unitRef = _firestore.collection('units').doc(unitId);
+    final reviewRef = unitRef.collection('reviews').doc();
+
+    // Use a transaction to ensure rating math is atomic and accurate
+    await _firestore.runTransaction((transaction) async {
+      final unitSnapshot = await transaction.get(unitRef);
+      if (!unitSnapshot.exists) throw Exception("Unit does not exist");
+
+      final data = unitSnapshot.data() as Map<String, dynamic>;
+
+      // Get current stats
+      double currentRating = (data['rating'] ?? 0.0).toDouble();
+      int currentReviews = (data['reviews'] ?? 0).toInt();
+
+      // Calculate new stats
+      // Formula: ((OldRating * OldCount) + NewRating) / (OldCount + 1)
+      double newTotalScore = (currentRating * currentReviews) + rating;
+      int newReviewsCount = currentReviews + 1;
+      double newAverage = newTotalScore / newReviewsCount;
+
+      // 1. Create the Review Document
+      transaction.set(reviewRef, {
+        'unitId': unitId,
+        'userId': user.uid,
+        'userName': user.displayName ?? "Guest User",
+        'userImage': user.photoURL ?? "",
+        'rating': rating,
+        'comment': comment,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      // 2. Update the Unit Document stats
+      transaction.update(unitRef, {
+        'rating': double.parse(newAverage.toStringAsFixed(1)), // Keep 1 decimal
+        'reviews': newReviewsCount,
+      });
+    });
+  }
 }

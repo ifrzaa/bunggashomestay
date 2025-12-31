@@ -228,7 +228,8 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                       ),
 
                       // 5. CANCEL BUTTON SECTION
-                      if (isUpcoming && _currentStatus != 'Cancelled' && _currentStatus != 'Completed') ...[
+                      if (isUpcoming && _currentStatus != 'Cancelled' && _currentStatus != 'Completed' &&
+                _currentStatus != 'Rejected')  ...[
                         const SizedBox(height: 20),
                         SizedBox(
                           width: double.infinity,

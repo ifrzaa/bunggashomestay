@@ -84,7 +84,15 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
           onApply: (newCheckIn, newCheckOut, totalGuests) {
             setState(() {
               checkInDate = newCheckIn;
-              checkOutDate = newCheckOut;
+
+              // FIX: Prevent null checkout if check-in is selected
+              // If user picks Check-In but no Check-Out, default to next day
+              if (newCheckIn != null && newCheckOut == null) {
+                checkOutDate = newCheckIn.add(const Duration(days: 1));
+              } else {
+                checkOutDate = newCheckOut;
+              }
+
               guests = totalGuests;
             });
           },
@@ -262,7 +270,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                                             .showSnackBar(
                                           SnackBar(
                                             content: Text(
-                                              languageLogic.translate('select_dates'), // Reusing "Select dates" as error message
+                                              languageLogic.translate('select_dates'),
                                             ),
                                             behavior: SnackBarBehavior.floating,
                                           ),
@@ -373,7 +381,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                                   room['imageUrl'],
                                   room['title'],
                                   room['floor'],
-                                  "${AppStrings.currencySymbol}${room['pricePerNight']}",
+                                  "${AppStrings.currencySymbol}${(room['pricePerNight'] as num).toStringAsFixed(0)}",
                                   (room['rating'] ?? 0).toString(),
                                 ),
                               ),
