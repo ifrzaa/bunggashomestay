@@ -1,144 +1,123 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class HostManageBookingsScreen extends StatefulWidget {
   const HostManageBookingsScreen({super.key});
 
   @override
-  State<HostManageBookingsScreen> createState() => _HostBookingsPageState();
+  State<HostManageBookingsScreen> createState() => _HostManageBookingsScreenState();
 }
 
-class _HostBookingsPageState extends State<HostManageBookingsScreen> {
-  int _selectedTab = 0; // 0: Pending, 1: Approved, 2: Rejected
+class _HostManageBookingsScreenState extends State<HostManageBookingsScreen> {
+  int _selectedTab = 0;
 
   @override
   Widget build(BuildContext context) {
+    String filterStatus = _selectedTab == 0 ? "Pending" : _selectedTab == 1 ? "Approved" : "Rejected";
+
     return Scaffold(
+      backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
-        title: const Text("Booking Request", style: TextStyle(fontWeight: FontWeight.bold)),
-        centerTitle: true,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
+          title: const Text("Booking Request", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black)),
+          centerTitle: true,
+          elevation: 0.5,
+          backgroundColor: Colors.white
       ),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-        child: Column(
-          children: [
-            // Custom Tab Bar
-            Container(
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Container(
               height: 50,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(25),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 5)],
-              ),
+              decoration: BoxDecoration(color: Colors.grey[200], borderRadius: BorderRadius.circular(25)),
               child: Row(
-                children: [
-                  _buildTabBtn("Pending", 0),
-                  _buildTabBtn("Approved", 1),
-                  _buildTabBtn("Rejected", 2),
-                ],
+                children: [_tab("Pending", 0), _tab("Approved", 1), _tab("Rejected", 2)],
               ),
             ),
-            const SizedBox(height: 20),
+          ),
 
-            // Content
-            Expanded(
-              child: ListView(
-                children: [
-                  if (_selectedTab == 0) ...[
-                    const Text("Pending Request", style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 10),
-                    _buildBookingRequestCard("544333224", "Pending"),
-                    _buildBookingRequestCard("22378965", "Pending"),
-                  ] else if (_selectedTab == 1) ...[
-                    const Text("Approved Request", style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 10),
-                    _buildBookingRequestCard("354465655", "Approved"),
-                  ] else ...[
-                    const Text("Rejected Request", style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 10),
-                    _buildBookingRequestCard("654656345", "Rejected"),
-                  ]
-                ],
-              ),
-            )
-          ],
-        ),
+          Expanded(
+            child: StreamBuilder<QuerySnapshot>(
+                stream: FirebaseFirestore.instance.collection('bookings').where('status', isEqualTo: filterStatus).snapshots(),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+                  if (!snapshot.hasData || snapshot.data!.docs.isEmpty) return Center(child: Text("No $filterStatus requests"));
+
+                  final docs = snapshot.data!.docs;
+
+                  return ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: docs.length,
+                    itemBuilder: (context, index) {
+                      var data = docs[index].data() as Map<String, dynamic>;
+                      String id = docs[index].id;
+                      return _buildBookingCard(id, data);
+                    },
+                  );
+                }
+            ),
+          )
+        ],
       ),
     );
   }
 
-  Widget _buildTabBtn(String label, int index) {
-    bool isActive = _selectedTab == index;
+  Widget _tab(String label, int index) {
+    bool active = _selectedTab == index;
     return Expanded(
       child: GestureDetector(
         onTap: () => setState(() => _selectedTab = index),
         child: Container(
           margin: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: isActive ? const Color(0xFF007E8F) : Colors.transparent,
-            borderRadius: BorderRadius.circular(25),
-          ),
+          decoration: BoxDecoration(color: active ? const Color(0xFF007E8F) : Colors.transparent, borderRadius: BorderRadius.circular(25)),
           alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              color: isActive ? Colors.white : Colors.grey,
-              fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-            ),
-          ),
+          child: Text(label, style: TextStyle(color: active ? Colors.white : Colors.grey, fontWeight: FontWeight.bold)),
         ),
       ),
     );
   }
 
-  Widget _buildBookingRequestCard(String id, String status) {
+  Widget _buildBookingCard(String id, Map<String, dynamic> data) {
     return Card(
-      elevation: 3,
-      shadowColor: Colors.black26,
-      margin: const EdgeInsets.only(bottom: 20),
+      elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+      margin: const EdgeInsets.only(bottom: 15),
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(15),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text("Booking ID: $id", style: const TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
-            Text("Booking Date: April 26, 2025, 10:00 PM", style: TextStyle(fontSize: 12, color: Colors.grey[600])),
-            const SizedBox(height: 12),
+            Text("Booking ID: $id", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.teal)),
+            const SizedBox(height: 10),
             Row(
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Image.network("https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=150", width: 70, height: 70, fit: BoxFit.cover),
+                    borderRadius: BorderRadius.circular(10),
+                    child: data['roomImage'] != null && data['roomImage'].toString().isNotEmpty
+                        ? Image.network(data['roomImage'], width: 70, height: 70, fit: BoxFit.cover, errorBuilder: (c, e, s) => Container(width: 70, height: 70, color: Colors.grey[300], child: const Icon(Icons.image)))
+                        : Container(width: 70, height: 70, color: Colors.grey[300], child: const Icon(Icons.image))
                 ),
-                const SizedBox(width: 12),
-                const Expanded(
+                const SizedBox(width: 15),
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(children: [Icon(Icons.star, size: 16, color: Colors.amber), Text(" 4.0 (115 Reviews)", style: TextStyle(fontSize: 12))]),
-                      SizedBox(height: 4),
-                      Text("Homestay 1.0", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                      Text("1st Floor", style: TextStyle(fontSize: 12, color: Colors.grey)),
+                      Text(data['roomName'] ?? "Homestay Unit", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                      const SizedBox(height: 4),
+                      Text(data['bedroomType'] ?? data['floor'] ?? "Standard Unit", style: const TextStyle(fontSize: 13, color: Colors.grey)), // FIXED: Added fallback to bedroomType
                     ],
                   ),
                 )
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 15),
             SizedBox(
               width: double.infinity,
+              height: 45,
               child: ElevatedButton(
-                onPressed: () {},
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF007E8F),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  elevation: 0,
-                ),
-                child: const Text("View Details"),
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF007E8F), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                onPressed: () => _showDetailSheet(id, data),
+                child: const Text("View Details", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
               ),
             )
           ],
@@ -146,4 +125,65 @@ class _HostBookingsPageState extends State<HostManageBookingsScreen> {
       ),
     );
   }
+
+  void _showDetailSheet(String docId, Map<String, dynamic> data) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
+      builder: (context) => DraggableScrollableSheet(
+        initialChildSize: 0.9,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        expand: false,
+        builder: (context, scroll) => SingleChildScrollView(
+          controller: scroll,
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(10)))),
+              const SizedBox(height: 20),
+              const Text("Booking Request Details", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              const Divider(height: 30),
+              _row("Guest Name", data['guestName'] ?? "User"),
+              _row("Phone", data['guestPhone'] ?? "N/A"),
+              _row("Check-in", data['checkIn'] ?? "N/A"),
+              _row("Check-out", data['checkOut'] ?? "N/A"),
+              const Divider(height: 30),
+              const Text("Payment Receipt", style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: data['receiptUrl'] != null && data['receiptUrl'].toString().isNotEmpty
+                    ? Image.network(data['receiptUrl'], height: 300, width: double.infinity, fit: BoxFit.contain)
+                    : Container(height: 150, width: double.infinity, color: Colors.grey[100], child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.receipt_long, size: 40, color: Colors.grey), Text("No Receipt Provided")])),
+              ),
+              const SizedBox(height: 30),
+              if (data['status'] == "Pending")
+                Row(
+                  children: [
+                    Expanded(child: SizedBox(height: 50, child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.red[400], shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))), onPressed: () => _update(docId, "Rejected"), child: const Text("Reject", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))))),
+                    const SizedBox(width: 15),
+                    Expanded(child: SizedBox(height: 50, child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF007E8F), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))), onPressed: () => _update(docId, "Approved"), child: const Text("Approve", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))))),
+                  ],
+                ),
+              const SizedBox(height: 20),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _update(String id, String status) async {
+    try {
+      await FirebaseFirestore.instance.collection('bookings').doc(id).update({'status': status});
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error: ${e.toString()}")));
+    }
+  }
+
+  Widget _row(String l, String v) => Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(l, style: const TextStyle(color: Colors.grey, fontSize: 15)), Text(v, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15))]));
 }
