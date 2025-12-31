@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class HostHomepageScreen extends StatelessWidget {
   const HostHomepageScreen({super.key});
@@ -8,7 +9,6 @@ class HostHomepageScreen extends StatelessWidget {
     return SingleChildScrollView(
       child: Column(
         children: [
-          // Header Section
           Container(
             padding: const EdgeInsets.fromLTRB(20, 60, 20, 30),
             decoration: const BoxDecoration(
@@ -31,55 +31,75 @@ class HostHomepageScreen extends StatelessWidget {
                     ),
                     Container(
                       padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.white, width: 1),
-                        shape: BoxShape.circle,
-                      ),
+                      decoration: BoxDecoration(border: Border.all(color: Colors.white), shape: BoxShape.circle),
                       child: const Icon(Icons.notifications_none, color: Colors.white),
                     )
                   ],
                 ),
                 const SizedBox(height: 25),
-                // Stats Grid
-                Row(
-                  children: [
-                    _buildStatCard("Available Units", "54", Colors.green),
-                    const SizedBox(width: 15),
-                    _buildStatCard("Booked Units", "25", Colors.orange),
-                  ],
-                ),
-                const SizedBox(height: 15),
-                Row(
-                  children: [
-                    _buildStatCard("Occupied Units", "35", Colors.red),
-                    const SizedBox(width: 15),
-                    _buildStatCard("All Units", "114", Colors.grey),
-                  ],
+
+                StreamBuilder<QuerySnapshot>(
+                    stream: FirebaseFirestore.instance.collection('rooms').snapshots(),
+                    builder: (context, snapshot) {
+                      final rooms = snapshot.data?.docs ?? [];
+                      int avail = rooms.where((d) => d['status'] == 'Available').length;
+                      int booked = rooms.where((d) => d['status'] == 'Booked').length;
+                      int occupied = rooms.where((d) => d['status'] == 'Occupied').length;
+
+                      return Column(
+                        children: [
+                          Row(
+                            children: [
+                              _buildStatCard("Available Units", "$avail", Colors.green),
+                              const SizedBox(width: 15),
+                              _buildStatCard("Booked Units", "$booked", Colors.orange),
+                            ],
+                          ),
+                          const SizedBox(height: 15),
+                          Row(
+                            children: [
+                              _buildStatCard("Occupied Units", "$occupied", Colors.red),
+                              const SizedBox(width: 15),
+                              _buildStatCard("All Units", "${rooms.length}", Colors.grey),
+                            ],
+                          ),
+                        ],
+                      );
+                    }
                 ),
               ],
             ),
           ),
 
-          // Content Sections
           Padding(
             padding: const EdgeInsets.all(20.0),
             child: Column(
               children: [
-                _buildSectionHeader("Available Units"),
+                _buildSectionHeader("Recent Units"),
                 const SizedBox(height: 10),
                 SizedBox(
                   height: 240,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      _buildUnitCardHorizontal("Homestay 1.0", "1st Floor", "RM300", "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=300"),
-                      _buildUnitCardHorizontal("Homestay 2.0", "2nd Floor", "RM250", "https://images.unsplash.com/photo-1596394516093-501ba68a0ba6?w=300"),
-                    ],
+                  child: StreamBuilder<QuerySnapshot>(
+                    stream: FirebaseFirestore.instance.collection('rooms').limit(5).snapshots(),
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+                      if (!snapshot.hasData || snapshot.data!.docs.isEmpty) return const Center(child: Text("No units available"));
+
+                      return ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: snapshot.data!.docs.map((doc) {
+                          final data = doc.data() as Map<String, dynamic>;
+                          return _buildUnitCardHorizontal(
+                              data['name'] ?? "Homestay",
+                              data['bedroomType'] ?? "Standard", // FIXED: Changed 'floor' to 'bedroomType'
+                              "RM${data['price'] ?? '0'}",
+                              data['imageUrl'] ?? ""
+                          );
+                        }).toList(),
+                      );
+                    },
                   ),
                 ),
-                const SizedBox(height: 20),
-                _buildSectionHeader("Booked Units"),
-                // Additional lists would go here...
               ],
             ),
           ),
@@ -92,20 +112,11 @@ class HostHomepageScreen extends StatelessWidget {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(15),
-        ),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(Icons.circle, size: 12, color: dotColor),
-                const SizedBox(width: 8),
-                Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-              ],
-            ),
+            Row(children: [Icon(Icons.circle, size: 12, color: dotColor), const SizedBox(width: 8), Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold))]),
             const SizedBox(height: 10),
             Text(count, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
           ],
@@ -126,33 +137,25 @@ class HostHomepageScreen extends StatelessWidget {
 
   Widget _buildUnitCardHorizontal(String title, String floor, String price, String imgUrl) {
     return Container(
-      width: 200,
-      margin: const EdgeInsets.only(right: 15),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 5)],
-      ),
+      width: 200, margin: const EdgeInsets.only(right: 15),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 5)]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ClipRRect(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
-            child: Image.network(imgUrl, height: 120, width: double.infinity, fit: BoxFit.cover),
+            child: imgUrl.isNotEmpty
+                ? Image.network(imgUrl, height: 120, width: double.infinity, fit: BoxFit.cover)
+                : Container(height: 120, color: Colors.grey[300], child: const Icon(Icons.image, color: Colors.white)),
           ),
           Padding(
             padding: const EdgeInsets.all(10.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16), maxLines: 1, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 4),
-                Row(
-                  children: [
-                    const Icon(Icons.location_on_outlined, size: 14, color: Colors.grey),
-                    Text(" $floor", style: const TextStyle(color: Colors.grey, fontSize: 12)),
-                  ],
-                ),
+                Row(children: [const Icon(Icons.location_on_outlined, size: 14, color: Colors.grey), Text(" $floor", style: const TextStyle(color: Colors.grey, fontSize: 12))]),
                 const SizedBox(height: 8),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
