@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import 'host_manage_bookings_screen.dart';
+import 'host_manage_units_screen.dart';
+
 class HostHomepageScreen extends StatelessWidget {
   const HostHomepageScreen({super.key});
 
@@ -37,18 +40,124 @@ class HostHomepageScreen extends StatelessWidget {
                             style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
                       ],
                     ),
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(border: Border.all(color: Colors.white), shape: BoxShape.circle),
-                      child: const Icon(Icons.notifications_none, color: Colors.white),
+                    // --- NOTIFICATION BUTTON (FILTERED IN APP TO AVOID FIREBASE ISSUES) ---
+                    StreamBuilder<QuerySnapshot>(
+                      stream: FirebaseFirestore.instance
+                          .collection('bookings')
+                          .where('hostId', isEqualTo: user.uid)
+                          .snapshots(), // Removed strict isRead filter from stream
+                      builder: (context, snapshot) {
+                        List<DocumentSnapshot> notifications = [];
+                        if (snapshot.hasData) {
+                          // Filter here instead of in the query to allow old bookings to show
+                          notifications = snapshot.data!.docs.where((doc) {
+                            final data = doc.data() as Map<String, dynamic>;
+                            String status = (data['status'] ?? '').toString().toLowerCase();
+                            bool isRead = data['isRead'] ?? false; // Default to false if field is missing
+
+                            return (status == 'pending' || status == 'cancelled') && isRead == false;
+                          }).toList();
+
+                          notifications.sort((a, b) {
+                            Timestamp t1 = (a.data() as Map<String, dynamic>)['createdAt'] ?? Timestamp.now();
+                            Timestamp t2 = (b.data() as Map<String, dynamic>)['createdAt'] ?? Timestamp.now();
+                            return t2.compareTo(t1);
+                          });
+                        }
+
+                        return PopupMenuButton<String>(
+                          offset: const Offset(0, 50),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                          icon: Stack(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(border: Border.all(color: Colors.white), shape: BoxShape.circle),
+                                child: const Icon(Icons.notifications_none, color: Colors.white),
+                              ),
+                              if (notifications.isNotEmpty)
+                                Positioned(
+                                  right: 0,
+                                  top: 0,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                                    constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                                    child: Text('${notifications.length}',
+                                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          onSelected: (docId) async {
+                            // 1. UPDATE FIREBASE: Mark this specific doc as read
+                            await FirebaseFirestore.instance
+                                .collection('bookings')
+                                .doc(docId)
+                                .update({'isRead': true});
+
+                            // 2. NAVIGATE: Only after the database update starts
+                            if (context.mounted) {
+                              Navigator.push(context, MaterialPageRoute(builder: (context) => const HostManageBookingsScreen()));
+                            }
+                          },
+                          itemBuilder: (BuildContext context) {
+                            if (notifications.isEmpty) {
+                              return [const PopupMenuItem(child: Center(child: Text("No new alerts")))];
+                            }
+
+                            return notifications.map((doc) {
+                              Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
+                              String guestName = data['guestName'] ?? "Guest";
+                              String status = (data['status'] ?? "").toString().toLowerCase();
+
+                              String timeAgo = "";
+                              if (data['createdAt'] != null) {
+                                DateTime created = (data['createdAt'] as Timestamp).toDate();
+                                Duration diff = DateTime.now().difference(created);
+                                if (diff.inMinutes < 60) timeAgo = "${diff.inMinutes}m ago";
+                                else if (diff.inHours < 24) timeAgo = "${diff.inHours}h ago";
+                                else timeAgo = "${diff.inDays}d ago";
+                              }
+
+                              return PopupMenuItem<String>(
+                                value: doc.id,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          status == "pending" ? Icons.hourglass_top : Icons.cancel_outlined,
+                                          color: status == "pending" ? Colors.orange : Colors.red,
+                                          size: 18,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            status == "pending" ? "$guestName booking is pending" : "$guestName cancelled booking",
+                                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.only(left: 26, top: 2),
+                                      child: Text(timeAgo, style: TextStyle(fontSize: 10, color: Colors.grey[600])),
+                                    ),
+                                    if (notifications.last != doc) const Divider(),
+                                  ],
+                                ),
+                              );
+                            }).toList();
+                          },
+                        );
+                      },
                     )
                   ],
                 ),
                 const SizedBox(height: 25),
 
-                // ============================================================
-                // SMART STATS CALCULATION
-                // ============================================================
                 StreamBuilder<QuerySnapshot>(
                   stream: FirebaseFirestore.instance
                       .collection('units')
@@ -70,47 +179,34 @@ class HostHomepageScreen extends StatelessWidget {
                         final bookings = bookingSnapshot.data!.docs;
                         final now = DateTime.now();
 
-                        // 1. Total Units
                         int totalUnits = units.length;
-
-                        // 2. Identify Units that are NOT available
-                        // We use a Set to ensure we don't count the same unit twice
                         Set<String> unavailableUnitIds = {};
-
                         int pendingCount = 0;
                         int approvedCount = 0;
 
                         for (var doc in bookings) {
                           final data = doc.data() as Map<String, dynamic>;
-                          final status = data['status'] ?? '';
+                          final status = (data['status'] ?? '').toString().toLowerCase();
                           final unitId = data['unitId'] ?? '';
 
-                          // Convert Firestore Timestamp to DateTime
                           DateTime? checkOut;
                           if (data['checkOut'] != null) {
                             checkOut = (data['checkOut'] as Timestamp).toDate();
                           }
 
-                          // LOGIC:
-                          // - Ignore Rejected/Cancelled
-                          // - Ignore Past Bookings (checkOut < now)
-                          if (status == 'Rejected' || status == 'Cancelled') continue;
+                          if (status == 'rejected' || status == 'cancelled') continue;
                           if (checkOut != null && checkOut.isBefore(now)) continue;
 
-                          // If we are here, the booking is Active (Pending or Approved)
-                          if (status == 'Pending') pendingCount++;
-                          if (status == 'Approved') approvedCount++;
+                          if (status == 'pending') pendingCount++;
+                          if (status == 'approved') approvedCount++;
 
-                          // Mark this unit as "Busy" for the Available calculation
                           if (unitId.isNotEmpty) {
                             unavailableUnitIds.add(unitId);
                           }
                         }
 
-                        // 3. Calculate Available
-                        // Available = Total Units - Unique Units that have active bookings
                         int available = totalUnits - unavailableUnitIds.length;
-                        if (available < 0) available = 0; // Safety clamp
+                        if (available < 0) available = 0;
 
                         return Column(
                           children: [
@@ -139,12 +235,11 @@ class HostHomepageScreen extends StatelessWidget {
             ),
           ),
 
-          // RECENT UNITS LIST
           Padding(
             padding: const EdgeInsets.all(20.0),
             child: Column(
               children: [
-                _buildSectionHeader("My Units"),
+                _buildSectionHeader(context, "My Units"),
                 const SizedBox(height: 10),
                 SizedBox(
                   height: 240,
@@ -203,12 +298,17 @@ class HostHomepageScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildSectionHeader(String title) {
+  Widget _buildSectionHeader(BuildContext context, String title) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        const Text("View all", style: TextStyle(color: Color(0xFF007E8F), fontWeight: FontWeight.bold)),
+        GestureDetector(
+          onTap: () {
+            Navigator.push(context, MaterialPageRoute(builder: (context) => const HostManageUnitsScreen()));
+          },
+          child: const Text("View all", style: TextStyle(color: Color(0xFF007E8F), fontWeight: FontWeight.bold)),
+        ),
       ],
     );
   }
