@@ -1,10 +1,41 @@
 import 'package:flutter/material.dart';
+import '../services/chat_service.dart';
 
-class AiChatbotScreen extends StatelessWidget {
+class AiChatbotScreen extends StatefulWidget {
+  @override
+  State<AiChatbotScreen> createState() => _AiChatbotScreenState();
+}
+
+class _AiChatbotScreenState extends State<AiChatbotScreen> {
+  final ChatService _chatService = ChatService();
+  final TextEditingController _controller = TextEditingController();
+
+  final List<Map<String, String>> _messages = [];
+  bool _isTyping = false;
+
+  void _sendMessage() async {
+    final text = _controller.text.trim();
+    if (text.isEmpty) return;
+
+    setState(() {
+      _messages.add({'role': 'user', 'text': text});
+      _isTyping = true;
+    });
+
+    _controller.clear();
+
+    final reply = await _chatService.sendMessage(text);
+
+    setState(() {
+      _messages.add({'role': 'bot', 'text': reply});
+      _isTyping = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF007E8F), // Top background color
+      backgroundColor: const Color(0xFF007E8F),
       body: SafeArea(
         child: Column(
           children: [
@@ -21,49 +52,67 @@ class AiChatbotScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(20),
                       decoration: const BoxDecoration(
                         color: Color(0xFF007E8F),
-                        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                        borderRadius:
+                            BorderRadius.vertical(top: Radius.circular(24)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
+                        children: const [
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const CircleAvatar(
+                              CircleAvatar(
                                 backgroundColor: Colors.white,
-                                child: Icon(Icons.smart_toy, color: Color(0xFF007E8F)),
+                                child: Icon(Icons.smart_toy,
+                                    color: Color(0xFF007E8F)),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 10),
-                          const Text("ChatFlow", style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-                          const SizedBox(height: 5),
-                          const Text("A live chat interface that allows for seamless, natural communication.", style: TextStyle(color: Colors.white70)),
+                          SizedBox(height: 10),
+                          Text(
+                            "ChatFlow",
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold),
+                          ),
+                          SizedBox(height: 5),
+                          Text(
+                            "A live chat interface that allows for seamless, natural communication.",
+                            style: TextStyle(color: Colors.white70),
+                          ),
                         ],
                       ),
                     ),
 
                     // Chat Area
                     Expanded(
-                      child: ListView(
+                      child: ListView.builder(
                         padding: const EdgeInsets.all(16),
-                        children: [
-                          _buildBotMessage("How can I help you today?"),
-                          _buildUserMessage("I have a question about the refund policy for my booking."),
-                          _buildBotMessage("Typing...", isTyping: true),
-                        ],
+                        itemCount:
+                            _messages.length + (_isTyping ? 1 : 0),
+                        itemBuilder: (context, index) {
+                          if (_isTyping && index == _messages.length) {
+                            return _buildBotMessage("...", isTyping: true);
+                          }
+
+                          final msg = _messages[index];
+                          return msg['role'] == 'user'
+                              ? _buildUserMessage(msg['text']!)
+                              : _buildBotMessage(msg['text']!);
+                        },
                       ),
                     ),
 
-                    // Suggestion Chips
+                    // Suggestion Chips (UI only, optional)
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Row(
                         children: [
-                          _buildChip("Common asked questions"),
-                          _buildChip("Pricing"),
                           _buildChip("FAQs"),
+                          _buildChip("Pricing"),
+                          _buildChip("Booking help"),
                         ],
                       ),
                     ),
@@ -72,31 +121,39 @@ class AiChatbotScreen extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.all(16.0),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 16),
                         decoration: BoxDecoration(
                           color: Colors.grey[100],
                           borderRadius: BorderRadius.circular(30),
-                          border: Border.all(color: Colors.grey.shade300),
+                          border:
+                              Border.all(color: Colors.grey.shade300),
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.emoji_emotions_outlined, color: Colors.black54),
+                            const Icon(Icons.emoji_emotions_outlined,
+                                color: Colors.black54),
                             const SizedBox(width: 10),
-                            const Expanded(
+                            Expanded(
                               child: TextField(
-                                decoration: InputDecoration(
+                                controller: _controller,
+                                decoration: const InputDecoration(
                                   hintText: "Reply ...",
                                   border: InputBorder.none,
                                 ),
                               ),
                             ),
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF007E8F),
-                                shape: BoxShape.circle,
+                            GestureDetector(
+                              onTap: _sendMessage,
+                              child: Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF007E8F),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.arrow_forward,
+                                    color: Colors.white, size: 20),
                               ),
-                              child: const Icon(Icons.arrow_forward, color: Colors.white, size: 20),
                             )
                           ],
                         ),
@@ -118,7 +175,10 @@ class AiChatbotScreen extends StatelessWidget {
       child: Chip(
         label: Text(label, style: const TextStyle(fontSize: 12)),
         backgroundColor: Colors.grey[200],
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide.none),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide.none,
+        ),
       ),
     );
   }
@@ -132,13 +192,16 @@ class AiChatbotScreen extends StatelessWidget {
           const CircleAvatar(
             radius: 16,
             backgroundColor: Colors.blueGrey,
-            child: Icon(Icons.smart_toy, size: 16, color: Colors.white),
+            child: Icon(Icons.smart_toy,
+                size: 16, color: Colors.white),
           ),
           const SizedBox(width: 8),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text("AI Chatbot", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+              const Text("AI Chatbot",
+                  style:
+                      TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
               const SizedBox(height: 4),
               Container(
                 padding: const EdgeInsets.all(12),
@@ -147,7 +210,12 @@ class AiChatbotScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: isTyping
-                    ? const SizedBox(width: 40, child: Text("...", style: TextStyle(fontSize: 20, letterSpacing: 2)))
+                    ? const SizedBox(
+                        width: 40,
+                        child: Text("...",
+                            style: TextStyle(
+                                fontSize: 20, letterSpacing: 2)),
+                      )
                     : Text(text),
               ),
             ],
@@ -170,11 +238,11 @@ class AiChatbotScreen extends StatelessWidget {
               color: const Color(0xFF007E8F),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Text(text, style: const TextStyle(color: Colors.white)),
+            child: Text(text,
+                style: const TextStyle(color: Colors.white)),
           ),
         ],
       ),
     );
   }
 }
-
