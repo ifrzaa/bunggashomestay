@@ -2,43 +2,46 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class ChatService {
-  static const String _apiKey = 'YOUR_OPENAI_API_KEY';
+  // 🔐 INSERT YOUR GEMINI API KEY HERE
+  static const String _apiKey = 'AIzaSyA0FWIMEtEpF3PCkzfkswkEN-1_t7LS2A0';
+
   static const String _endpoint =
-      'https://api.openai.com/v1/chat/completions';
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent';
 
   Future<String> sendMessage(String userMessage) async {
     try {
       final response = await http.post(
-        Uri.parse(_endpoint),
+        Uri.parse('$_endpoint?key=$_apiKey'),
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer $_apiKey',
         },
         body: jsonEncode({
-          "model": "gpt-3.5-turbo",
-          "messages": [
-            {
-              "role": "system",
-              "content":
-                  "You are a homestay booking assistant. Recommend homestays and help users with bookings."
-            },
+          "contents": [
             {
               "role": "user",
-              "content": userMessage
+              "parts": [
+                {
+                  "text":
+                      "You are a homestay booking assistant. "
+                      "Help users with bookings, pricing, availability, and recommendations.\n\n"
+                      "User: $userMessage"
+                }
+              ]
             }
-          ],
-          "temperature": 0.6
+          ]
         }),
       );
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        return data['choices'][0]['message']['content'];
+
+        return data['candidates'][0]['content']['parts'][0]['text']
+            .toString();
       } else {
-        return "Sorry, I couldn't process your request.";
+        return "Sorry, I couldn't process your request right now.";
       }
     } catch (e) {
-      return "Network error. Please try again.";
+      return "Network error. Please try again later.";
     }
   }
 }
