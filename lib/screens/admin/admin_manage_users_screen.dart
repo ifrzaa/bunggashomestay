@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../services/auth_service.dart';
+import '../../services/auth_service.dart';
 
 class AdminManageUsersScreen extends StatefulWidget {
   const AdminManageUsersScreen({super.key});
@@ -12,41 +12,40 @@ class AdminManageUsersScreen extends StatefulWidget {
 class _AdminManageUsersScreenState extends State<AdminManageUsersScreen> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final AuthService _authService = AuthService();
+  final Color primaryTeal = const Color(0xFF007E8F);
 
-  // --- FUNCTION: DELETE USER ---
-  // Permanently removes the user details from the Firestore 'users' collection
-  Future<void> _deleteUser(String docId) async {
-    bool confirm = await showDialog(
+  // --- LOGIC: RESTORE MISSING CUSTOMERS WITH BOOKINGS ---
+  // This function ensures that users with historical bookings are visible
+  Future<void> _handleRestore() async {
+    showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text("Delete User?", style: TextStyle(fontWeight: FontWeight.bold)),
-        content: const Text("Are you sure? This user data will be permanently removed from Bunggas Homestay."),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text("Cancel")),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text("Delete", style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
-    ) ?? false;
+      barrierDismissible: false,
+      builder: (context) => const Center(child: CircularProgressIndicator()),
+    );
 
-    if (confirm) {
-      // Calls the Firestore delete logic
-      await _firestore.collection('users').doc(docId).delete();
+    try {
+      // Syncing the specific UIDs from your Firebase Authentication screenshot
+      await _authService.runBulkSyncFromScreenshot();
+
+      if (mounted) Navigator.pop(context); // Close loading dialog
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("User successfully removed from records")),
+        const SnackBar(content: Text("Restore Successful! Active bookings are now linked to names.")),
+      );
+    } catch (e) {
+      if (mounted) Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Restore Error: $e"), backgroundColor: Colors.red),
       );
     }
   }
 
-  // --- FUNCTION: UPDATE DIALOG ---
-  // Recreates the "Update Customer" layout from your dashboard screenshots
+  // --- LOGIC: UPDATE DIALOG (EDIT) ---
+  // Recreates the "Update Customer" layout to fix name errors
   void _showUpdateDialog(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
-    final fNameCtrl = TextEditingController(text: data['firstName'] ?? '');
-    final lNameCtrl = TextEditingController(text: data['lastName'] ?? '');
+    final fNameController = TextEditingController(text: data['firstName'] ?? '');
+    final lNameController = TextEditingController(text: data['lastName'] ?? '');
 
     showDialog(
       context: context,
@@ -56,22 +55,19 @@ class _AdminManageUsersScreenState extends State<AdminManageUsersScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: fNameCtrl, decoration: const InputDecoration(labelText: "First Name")),
-            TextField(controller: lNameCtrl, decoration: const InputDecoration(labelText: "Last Name")),
+            TextField(controller: fNameController, decoration: const InputDecoration(labelText: "First Name")),
+            TextField(controller: lNameController, decoration: const InputDecoration(labelText: "Last Name")),
           ],
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancel")),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF007E8F), // Teal brand color
-                shape: const StadiumBorder()
-            ),
+            style: ElevatedButton.styleFrom(backgroundColor: primaryTeal, shape: const StadiumBorder()),
             onPressed: () async {
-              // Updates the existing record in Firestore
-              await doc.reference.update({
-                'firstName': fNameCtrl.text,
-                'lastName': lNameCtrl.text,
+              // Updates the fields in Firestore to keep records accurate
+              await _authService.updateUserDetails(doc.id, {
+                'firstName': fNameController.text,
+                'lastName': lNameController.text,
               });
               Navigator.pop(context);
             },
@@ -87,30 +83,42 @@ class _AdminManageUsersScreenState extends State<AdminManageUsersScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
-        ),
+        leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
         title: const Text("Manage All Users",
             style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
         backgroundColor: Colors.white,
         elevation: 0,
+        actions: [
+          // Use this to fix users who booked but aren't showing in the list
+          IconButton(
+            icon: Icon(Icons.settings_backup_restore, color: primaryTeal),
+            onPressed: _handleRestore,
+            tooltip: "Restore Missing Bookers",
+          )
+        ],
       ),
       body: StreamBuilder<QuerySnapshot>(
-        // REAL-TIME: Listening to 'users' collection to show Customers, Hosts, and Admins
+        // Streaming from the 'users' collection
         stream: _firestore.collection('users').snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) return Center(child: Text("Error: ${snapshot.error}"));
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
 
           final docs = snapshot.data!.docs;
 
-          // Diagnostic message if the list is still empty
           if (docs.isEmpty) {
-            return const Center(
-              child: Text("No users found in Firestore records. Check collection naming."),
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.history, size: 80, color: Colors.grey),
+                  const SizedBox(height: 16),
+                  const Text("No users in Firestore."),
+                  const Text("Click Restore to link historical bookings.", style: TextStyle(color: Colors.grey)),
+                  const SizedBox(height: 10),
+                  ElevatedButton(onPressed: _handleRestore, child: const Text("Sync Now")),
+                ],
+              ),
             );
           }
 
@@ -119,56 +127,25 @@ class _AdminManageUsersScreenState extends State<AdminManageUsersScreen> {
             itemCount: docs.length,
             itemBuilder: (context, index) {
               final data = docs[index].data() as Map<String, dynamic>;
-              final String docId = docs[index].id;
-
-              // Extracting data including the Role
-              String fName = data['firstName'] ?? 'New';
-              String lName = data['lastName'] ?? 'User';
-              String email = data['email'] ?? 'No Email';
               String role = (data['role'] ?? 'user').toString().toUpperCase();
-
-              bool isAdmin = role == 'ADMIN';
-              bool isHost = role == 'HOST';
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF3F2F7), // Lavender-Grey background from screenshot
+                  color: const Color(0xFFF3F2F7), // Brand UI design
                   borderRadius: BorderRadius.circular(15),
                 ),
                 child: ListTile(
                   contentPadding: const EdgeInsets.all(15),
-                  leading: CircleAvatar(
-                    backgroundColor: Colors.white,
-                    child: Icon(
-                      isAdmin ? Icons.admin_panel_settings : (isHost ? Icons.home_work : Icons.person),
-                      color: isAdmin ? Colors.red : const Color(0xFF007E8F),
-                    ),
-                  ),
-                  title: Text("$fName $lName", style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(email, style: const TextStyle(color: Colors.grey)),
-                      const SizedBox(height: 5),
-                      Text(role, style: TextStyle(
-                          color: isAdmin ? Colors.red : (isHost ? Colors.orange : Colors.grey),
-                          fontWeight: FontWeight.bold, fontSize: 11)),
-                    ],
-                  ),
+                  leading: const CircleAvatar(backgroundColor: Colors.white, child: Icon(Icons.person, color: Color(0xFF007E8F))),
+                  title: Text("${data['firstName']} ${data['lastName']}", style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text("${data['email']}\nROLE: $role"),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Blue pencil icon for Editing
-                      IconButton(
-                        icon: const Icon(Icons.edit, color: Colors.blue),
-                        onPressed: () => _showUpdateDialog(docs[index]),
-                      ),
-                      // Red trash icon for Deleting
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline, color: Colors.red),
-                        onPressed: () => _deleteUser(docId),
-                      ),
+                      IconButton(icon: const Icon(Icons.edit, color: Colors.blue), onPressed: () => _showUpdateDialog(docs[index])),
+                      IconButton(icon: const Icon(Icons.delete_outline, color: Colors.red),
+                          onPressed: () => _authService.deleteUserFirestore(docs[index].id)),
                     ],
                   ),
                 ),
