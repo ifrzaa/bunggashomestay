@@ -49,10 +49,12 @@ class _AdminReportScreenState extends State<AdminReportScreen> {
             if (rawDate != null && rawDate is Timestamp && status != 'cancelled') {
               DateTime dt = rawDate.toDate();
               if (dt.month == selectedMonth && dt.year == selectedYear) {
+                // Type-safe revenue calculation
                 var price = data['totalPrice'] ?? data['price'] ?? 0;
                 double val = price is String ? (double.tryParse(price) ?? 0) : (price as num).toDouble();
                 totalRevenue += val;
 
+                // Track Top Customer
                 String email = data['customerEmail'] ?? data['email'] ?? "Unknown";
                 customerSpending[email] = (customerSpending[email] ?? 0) + val;
                 monthlyBookings.add(doc);
@@ -60,10 +62,12 @@ class _AdminReportScreenState extends State<AdminReportScreen> {
             }
           }
 
+          // Determine Top Customer
           var sortedCustomers = customerSpending.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
           String topEmail = sortedCustomers.isNotEmpty ? sortedCustomers.first.key : "No Data";
           double topAmount = sortedCustomers.isNotEmpty ? sortedCustomers.first.value : 0;
 
+          // Latest Bookings sorting (descending)
           monthlyBookings.sort((a, b) {
             final dataA = a.data() as Map<String, dynamic>;
             final dataB = b.data() as Map<String, dynamic>;
@@ -81,6 +85,7 @@ class _AdminReportScreenState extends State<AdminReportScreen> {
                 const SizedBox(height: 20),
                 _buildRevenueCard(totalRevenue, monthlyBookings.length),
                 const SizedBox(height: 15),
+                // Monthly PDF Summary Button
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
@@ -115,6 +120,7 @@ class _AdminReportScreenState extends State<AdminReportScreen> {
     );
   }
 
+  // Filter UI widgets (Month and Year)
   Widget _buildFilters() {
     return Row(
       children: [
