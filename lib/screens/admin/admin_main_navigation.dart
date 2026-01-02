@@ -16,29 +16,34 @@ class AdminMainNavigation extends StatefulWidget {
 class _AdminMainNavigationState extends State<AdminMainNavigation> {
   int _page = 0;
 
+  // CORRECTED: The list now has 3 items matching the first 3 icons
   final List<Widget> adminTabs = [
-    const AdminHomeScreen(),
-    const AdminNotificationScreen(),
+    const AdminHomeScreen(),        // Index 0: Dashboard
+    const AdminReportScreen(),      // Index 1: Reports
+    const AdminNotificationScreen(), // Index 2: Notifications
   ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       extendBody: true,
+      // body will now correctly load index 0, 1, or 2
       body: adminTabs[_page],
       bottomNavigationBar: CurvedNavigationBar(
         height: 60,
+        index: _page,
         backgroundColor: Colors.transparent,
         color: const Color(0xFF007E8F),
         buttonBackgroundColor: const Color(0xFF007E8F),
         animationDuration: const Duration(milliseconds: 300),
         items: const <Widget>[
-          Icon(Icons.dashboard_outlined, size: 30, color: Colors.white),
-          Icon(Icons.insert_chart_outlined, size: 30, color: Colors.white),
-          Icon(Icons.notifications_none, size: 30, color: Colors.white),
-          Icon(Icons.logout, size: 30, color: Colors.white),
+          Icon(Icons.dashboard_outlined, size: 30, color: Colors.white), // index 0
+          Icon(Icons.insert_chart_outlined, size: 30, color: Colors.white), // index 1
+          Icon(Icons.notifications_none, size: 30, color: Colors.white), // index 2
+          Icon(Icons.logout, size: 30, color: Colors.white), // index 3
         ],
         onTap: (index) {
+          // If Logout is pressed (index 3), don't change the page, just show modal
           if (index == 3) {
             _showLogoutModal();
             return;
