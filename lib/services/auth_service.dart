@@ -221,4 +221,50 @@ class AuthService {
       default: return 'An error occurred. Please try again';
     }
   }
+
+  // =========================================================
+  // ADDED: ADMIN USER MANAGEMENT FUNCTIONS
+  // =========================================================
+
+  /// Permanently deletes a user document from Firestore
+  /// Note: This only removes the user details. To remove their login,
+  /// you would need a Cloud Function or to delete them from Authentication separately.
+  Future<Map<String, dynamic>> deleteUserFirestore(String uid) async {
+    try {
+      await _firestore.collection('users').doc(uid).delete();
+      return {'success': true, 'message': 'User deleted from records'};
+    } catch (e) {
+      return {'success': false, 'message': 'Failed to delete user: $e'};
+    }
+  }
+
+  /// Manually syncs or repairs a user record in Firestore
+  /// Use this if a user exists in Authentication but is missing in Firestore.
+  Future<void> syncUserToFirestore({
+    required String uid,
+    required String email,
+    required String firstName,
+    required String lastName,
+  }) async {
+    String role = _getRoleFromEmail(email);
+
+    await _firestore.collection('users').doc(uid).set({
+      'uid': uid,
+      'email': email,
+      'firstName': firstName,
+      'lastName': lastName,
+      'role': role,
+      'createdAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
+  /// Updates existing user details in the Firestore 'users' collection
+  Future<Map<String, dynamic>> updateUserDetails(String uid, Map<String, dynamic> data) async {
+    try {
+      await _firestore.collection('users').doc(uid).update(data);
+      return {'success': true, 'message': 'User details updated'};
+    } catch (e) {
+      return {'success': false, 'message': 'Update failed: $e'};
+    }
+  }
 }
