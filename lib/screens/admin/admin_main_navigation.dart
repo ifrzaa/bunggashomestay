@@ -1,104 +1,64 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:curved_navigation_bar/curved_navigation_bar.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'admin_home_screen.dart';
-import 'admin_report_screen.dart';
-import 'admin_notification_screen.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/services.dart';
+// 1. ADD THIS IMPORT
+import 'package:intl/date_symbol_data_local.dart';
 
-class AdminMainNavigation extends StatefulWidget {
-  const AdminMainNavigation({super.key});
+// Service Import
+import 'services/notification_service.dart';
 
-  @override
-  State<AdminMainNavigation> createState() => _AdminMainNavigationState();
+// Screen Imports
+import 'screens/login_screen.dart';
+import 'screens/register_screen.dart';
+import 'screens/user/main_navigation.dart';
+import 'screens/host/host_main_navigation.dart';
+import 'screens/admin/admin_main_navigation.dart';
+
+// Language Helper
+import 'utils/language_helper.dart'; // Import your language helper
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
+  await NotificationService().initNotifications();
+
+  // 2. INITIALIZE DATE FORMATTING (Fixes the error)
+  // Passing null initializes all available locales
+  await initializeDateFormatting(null, null);
+
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+
+  runApp(const MyApp());
 }
 
-class _AdminMainNavigationState extends State<AdminMainNavigation> {
-  int _page = 0;
-
-  final List<Widget> adminTabs = [
-    const AdminHomeScreen(),
-    const AdminReportScreen(),
-    const AdminNotificationScreen(),
-  ];
+class MyApp extends StatelessWidget {
+  const MyApp({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      extendBody: true,
-      body: adminTabs[_page],
-      bottomNavigationBar: CurvedNavigationBar(
-        height: 60,
-        backgroundColor: Colors.transparent,
-        color: const Color(0xFF007E8F),
-        buttonBackgroundColor: const Color(0xFF007E8F),
-        animationDuration: const Duration(milliseconds: 300),
-        items: const <Widget>[
-          Icon(Icons.dashboard_outlined, size: 30, color: Colors.white),
-          Icon(Icons.insert_chart_outlined, size: 30, color: Colors.white),
-          Icon(Icons.notifications_none, size: 30, color: Colors.white),
-          Icon(Icons.logout, size: 30, color: Colors.white),
-        ],
-        onTap: (index) {
-          if (index == 3) {
-            _showLogoutModal();
-            return;
-          }
-          setState(() => _page = index);
-        },
-      ),
-    );
-  }
+    // 3. Wrap MaterialApp in ListenableBuilder to listen to language changes
+    return ListenableBuilder(
+      listenable: languageLogic,
+      builder: (context, child) {
+        return MaterialApp(
+          title: 'Bunggas Homestay',
+          debugShowCheckedModeBanner: false,
 
-  void _showLogoutModal() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) {
-        return Stack(
-          children: [
-            BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-              child: Container(color: Colors.black.withOpacity(0.35)),
-            ),
-            Container(
-              padding: const EdgeInsets.all(24),
-              margin: const EdgeInsets.only(top: 400),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text("Logout", style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 15),
-                  const Text(
-                    "Your profile information will be saved to make things easier when you return. See you again!",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.black54),
-                  ),
-                  const SizedBox(height: 30),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      onPressed: () async {
-                        await FirebaseAuth.instance.signOut();
-                        Navigator.pushReplacementNamed(context, '/login');
-                      },
-                      child: const Text("Logout", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          // 4. Pass the current locale from your helper
+          locale: languageLogic.currentLocale,
+
+          theme: ThemeData(
+            primarySwatch: Colors.teal,
+            fontFamily: 'Roboto',
+          ),
+          initialRoute: '/login',
+          routes: {
+            '/login': (context) => const LoginScreen(),
+            '/register': (context) => const RegisterScreen(),
+            '/userHome': (context) => const MainNavigation(),
+            '/hostHome': (context) => const HostMainNavigation(),
+            '/adminHome': (context) => const AdminMainNavigation(),
+          },
         );
       },
     );
