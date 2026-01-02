@@ -188,17 +188,55 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                                               builder: (_) =>
                                               const UserNotificationScreen()));
                                     },
-                                    child: Container(
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white.withOpacity(0.15),
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                            color: Colors.white.withOpacity(0.2),
-                                            width: 1),
-                                      ),
-                                      child: const Icon(Icons.notifications_outlined,
-                                          color: Colors.white),
+                                    child: StreamBuilder<QuerySnapshot>(
+                                      // Listen for unread notifications for the current user
+                                      stream: FirebaseAuth.instance.currentUser != null
+                                          ? FirebaseFirestore.instance
+                                          .collection('users')
+                                          .doc(FirebaseAuth.instance.currentUser!.uid)
+                                          .collection('notifications')
+                                          .where('read', isEqualTo: false) // Only count unread
+                                          .snapshots()
+                                          : const Stream.empty(),
+                                      builder: (context, snapshot) {
+                                        // Check if we have unread items
+                                        bool hasUnread = snapshot.hasData && snapshot.data!.docs.isNotEmpty;
+
+                                        return Stack(
+                                          clipBehavior: Clip.none,
+                                          children: [
+                                            // The Icon Container
+                                            Container(
+                                              padding: const EdgeInsets.all(12),
+                                              decoration: BoxDecoration(
+                                                color: Colors.white.withOpacity(0.15),
+                                                shape: BoxShape.circle,
+                                                border: Border.all(
+                                                    color: Colors.white.withOpacity(0.2),
+                                                    width: 1),
+                                              ),
+                                              child: const Icon(Icons.notifications_outlined,
+                                                  color: Colors.white),
+                                            ),
+
+                                            // The Red Dot Badge
+                                            if (hasUnread)
+                                              Positioned(
+                                                top: 0,
+                                                right: 0,
+                                                child: Container(
+                                                  width: 12,
+                                                  height: 12,
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.red,
+                                                    shape: BoxShape.circle,
+                                                    border: Border.all(color: AppColors.primaryDark, width: 2), // Adds a border to make it pop
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
+                                        );
+                                      },
                                     ),
                                   ),
                                 ],

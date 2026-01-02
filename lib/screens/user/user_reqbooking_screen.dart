@@ -70,6 +70,107 @@ class _RequestBookingScreenState extends State<RequestBookingScreen> {
     );
   }
 
+  void _showPaymentQrModal(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true, // Allows the sheet to be tall
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return Container(
+          height: MediaQuery.of(context).size.height * 0.85, // 85% of screen height
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(20),
+              topRight: Radius.circular(20),
+            ),
+          ),
+          child: Column(
+            children: [
+              // --- Drag Handle ---
+              const SizedBox(height: 12),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey[300],
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                  child: Column(
+                    children: [
+                      // --- Bank Details ---
+                      const Text(
+                        "CIMB",
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        "7638474657",
+                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        "Bunggas Homestay",
+                        style: TextStyle(fontSize: 16, color: Colors.black87),
+                      ),
+
+                      const SizedBox(height: 30),
+
+                      // --- DuitNow/QR Image Section ---
+                      // This is the image you added (qr_code.jpg)
+                      Image.asset(
+                        'assets/images/qr_code.jpg',
+                        // Removed fixed height so it can expand naturally,
+                        // or you can set a specific height/width if needed.
+                        width: double.infinity,
+                        fit: BoxFit.contain,
+                      ),
+
+                      // The "QR Code Card" container that was here is now removed.
+                    ],
+                  ),
+                ),
+              ),
+
+              // --- Done Button ---
+              Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF007E8F), // Your App Teal
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(25),
+                      ),
+                      elevation: 0,
+                    ),
+                    child: const Text(
+                      "Done",
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(height: MediaQuery.of(context).padding.bottom), // Safe area
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   // Payment upload function
   Future<void> _pickPaymentProof() async {
     try {
@@ -222,13 +323,18 @@ class _RequestBookingScreenState extends State<RequestBookingScreen> {
                       // 4. Payment / Upload Section
                       _buildSectionContainer(
                         title: languageLogic.translate('payment'), // Localized
-                        trailing: Text(
-                          languageLogic.translate('show_qr'), // Localized
-                          style: const TextStyle(
-                            decoration: TextDecoration.underline,
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black87,
+                        trailing: GestureDetector(
+                          onTap: () {
+                            _showPaymentQrModal(context);
+                          },
+                          child: Text(
+                            languageLogic.translate('show_qr'), // Localized "Show QR" or "Show QR/Bank Details"
+                            style: const TextStyle(
+                              decoration: TextDecoration.underline,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF007E8F), // Changed to Teal to indicate it's clickable
+                            ),
                           ),
                         ),
                         child: Column(

@@ -9,6 +9,44 @@ import 'reviews_screen.dart';
 class UserNotificationScreen extends StatelessWidget {
   const UserNotificationScreen({super.key});
 
+  // --- NEW: Function to clear all notifications ---
+  Future<void> _clearAllNotifications(BuildContext context) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    final collection = FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .collection('notifications');
+
+    try {
+      // Get all documents in the collection
+      final snapshot = await collection.get();
+
+      if (snapshot.docs.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("No notifications to clear")),
+        );
+        return;
+      }
+
+      // Use a batch to delete multiple documents efficiently
+      WriteBatch batch = FirebaseFirestore.instance.batch();
+      for (var doc in snapshot.docs) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit();
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("All notifications cleared")),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Error clearing notifications: $e")),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
@@ -17,10 +55,19 @@ class UserNotificationScreen extends StatelessWidget {
       appBar: AppBar(
           leading: IconButton(
               icon: const Icon(Icons.chevron_left),
-              onPressed: () => Navigator.pop(context), // [cite: 2]
+              onPressed: () => Navigator.pop(context), // [cite: 68]
     ),
-    title: const Text("Notification", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+    title: const Text("Notification",
+    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
     centerTitle: false,
+    // --- NEW: Add Action Button ---
+    actions: [
+    IconButton(
+    icon: const Icon(Icons.delete_outline, color: Colors.red),
+    tooltip: "Clear All",
+    onPressed: () => _showClearConfirmation(context),
+    ),
+    ],
     ),
     body: user == null
     ? const Center(child: Text("Please login to see notifications"))
@@ -30,7 +77,7 @@ class UserNotificationScreen extends StatelessWidget {
         .doc(user.uid)
         .collection('notifications')
         .orderBy('timestamp', descending: true)
-        .snapshots(),
+    .snapshots(), // [cite: 69]
     builder: (context, snapshot) {
     if (snapshot.connectionState == ConnectionState.waiting) {
     return const Center(child: CircularProgressIndicator());
@@ -41,10 +88,11 @@ class UserNotificationScreen extends StatelessWidget {
     }
 
     return ListView.builder(
-    padding: const EdgeInsets.all(16), // [cite: 3]
+   padding: const EdgeInsets.all(16), // [cite: 70]
     itemCount: snapshot.data!.docs.length,
     itemBuilder: (context, index) {
-    final data = snapshot.data!.docs[index].data() as Map<String, dynamic>;
+    final data = snapshot.data!.docs[index].data()
+    as Map<String, dynamic>;
 
     // Format Timestamp
     String dateStr = "";
@@ -55,14 +103,14 @@ class UserNotificationScreen extends StatelessWidget {
 
     // Decide card style
     if (data['type'] == 'review') {
-    // PASS CONTEXT HERE so we can navigate
     return _buildReviewCard(context, data, dateStr);
     } else {
     return _buildNotificationCard(
     title: data['title'] ?? 'Notification',
     body: data['body'] ?? '',
     date: dateStr,
-    imageUrl: data['imageUrl'] ?? 'https://via.placeholder.com/100',
+    imageUrl: data['imageUrl'] ??
+    'https://via.placeholder.com/100',
     isOffer: data['type'] == 'offer',
     );
     }
@@ -70,6 +118,31 @@ class UserNotificationScreen extends StatelessWidget {
     );
     },
     ),
+    );
+  }
+
+  // Optional: Confirmation Dialog before deleting
+  void _showClearConfirmation(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Clear Notifications?"),
+        content: const Text("Are you sure you want to delete all notifications? This cannot be undone."),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text("Cancel"),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx); // Close dialog
+              _clearAllNotifications(context); // Call delete function
+            },
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text("Clear All"),
+          ),
+        ],
+      ),
     );
   }
 
@@ -88,72 +161,88 @@ class UserNotificationScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(15),
       ),
       child: ListTile(
-          contentPadding: const EdgeInsets.all(12), // [cite: 13]
+         contentPadding: const EdgeInsets.all(12),
       leading: ClipRRect(
         borderRadius: BorderRadius.circular(10),
         child: Image.network(
-          imageUrl,
-          width: 60,
-          height: 60,
-          fit: BoxFit.cover,
-          errorBuilder: (c, o, s) => Container(color: Colors.grey, width: 60, height: 60, child: const Icon(Icons.error)),
-        ),
-      ),
-      title: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              if (isOffer) const Icon(Icons.verified, size: 14, color: Colors.orange), // [cite: 14]
-              if (isOffer) const SizedBox(width: 5),
-              Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-            ],
-          ),
-          Text(date, style: const TextStyle(fontSize: 10, color: Colors.black54)), // [cite: 15]
-        ],
-      ),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: 4.0),
-        child: Text(body, style: const TextStyle(fontSize: 12, color: Colors.black87), maxLines: 2, overflow: TextOverflow.ellipsis),
+            imageUrl,
+            width: 60,
+            height: 60,
+            fit: BoxFit.cover,
+            errorBuilder: (c, o, s) => Container(
+                color: Colors.grey,
+                width: 60,
+                height: 60,
+                child: const Icon(Icons.error)),
       ),
     ),
+    title: Row(
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    children: [
+    Row(
+    children: [
+    if (isOffer)
+    const Icon(Icons.verified,
+  size: 14, color: Colors.orange),
+    if (isOffer) const SizedBox(width: 5),
+    Text(title,
+    style: const TextStyle(
+    fontWeight: FontWeight.bold, fontSize: 14)),
+    ],
+    ),
+    Text(date,
+    style: const TextStyle(
+    fontSize: 10, color: Colors.black54)),
+    ],
+    ),
+    subtitle: Padding(
+    padding: const EdgeInsets.only(top: 4.0),
+    child: Text(body,
+    style: const TextStyle(fontSize: 12, color: Colors.black87),
+    maxLines: 2,
+    overflow: TextOverflow.ellipsis),
+    ),
+    ),
     );
-  }
+    }
 
-  // 2. Special Review Card Style (UPDATED)
-  Widget _buildReviewCard(BuildContext context, Map<String, dynamic> data, String date) {
+  // 2. Special Review Card Style
+  Widget _buildReviewCard(
+      BuildContext context, Map<String, dynamic> data, String date) {
     return GestureDetector(
-      onTap: () {
-        // Navigate to Reviews Screen
-        // We look for 'unitId' in the notification data.
-        // If it's missing (old data), we use a placeholder ID.
-        String unitId = data['unitId'] ?? 'unit_123_placeholder';
+        onTap: () {
+         String unitId = data['unitId'] ?? 'unit_123_placeholder';
 
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => ReviewsScreen(unitId: unitId),
-          ),
-        );
-      },
-      child: Container(
-          margin: const EdgeInsets.only(bottom: 15),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.grey.shade100),
-            boxShadow: [
-              BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 5, offset: const Offset(0, 2))
-            ],
-          ),
-          child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-          Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: Colors.grey[200], borderRadius: BorderRadius.circular(12)), // [cite: 7]
-      child: const Icon(Icons.rate_review, color: Colors.black87),
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ReviewsScreen(unitId: unitId),
+            ),
+          );
+        },
+        child: Container(
+            margin: const EdgeInsets.only(bottom: 15),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.grey.shade100),
+                boxShadow: [
+            BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 5,
+            offset: const Offset(0, 2))
+    ],
+    ),
+    child: Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+    Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+    color: Colors.grey[200],
+    borderRadius: BorderRadius.circular(12)),
+    child: const Icon(Icons.rate_review, color: Colors.black87),
     ),
     const SizedBox(width: 15),
     Expanded(
@@ -163,14 +252,19 @@ class UserNotificationScreen extends StatelessWidget {
     Row(
     mainAxisAlignment: MainAxisAlignment.spaceBetween,
     children: [
-    Text(data['title'] ?? "Review Request", style: const TextStyle(fontWeight: FontWeight.bold)),
-    Text(date, style: const TextStyle(color: Colors.grey, fontSize: 12)), // [cite: 9]
+    Text(data['title'] ?? "Review Request",
+    style: const TextStyle(
+   fontWeight: FontWeight.bold)),
+    Text(date,
+    style: const TextStyle(
+    color: Colors.grey, fontSize: 12)),
     ],
     ),
     const SizedBox(height: 5),
     Text(
     data['body'] ?? "How was your stay? Share your feedback!",
-    style: const TextStyle(color: Colors.black54, fontSize: 13), // [cite: 10-11]
+    style: const TextStyle(
+   color: Colors.black54, fontSize: 13),
     ),
     ],
     ),
