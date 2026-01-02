@@ -72,10 +72,9 @@ class AuthService {
       };
     }
   }
-
-  // =========================================================
-  // 2. REGISTER
-  // =========================================================
+// =========================================================
+// 2. REGISTER
+// =========================================================
   Future<Map<String, dynamic>> registerWithEmail({
     required String email,
     required String password,
@@ -91,30 +90,26 @@ class AuthService {
       );
 
       final uid = userCredential.user!.uid;
-
-      // Define avatar variables
       const String avatarStyle = "personas";
       final String avatarSeed = uid;
       final String photoUrl = diceBearUrl(style: avatarStyle, seed: avatarSeed);
-
-      // Determine Role
       String role = _getRoleFromEmail(email);
 
-      UserModel newUser = UserModel(
-        uid: uid,
-        email: email.trim(),
-        firstName: firstName,
-        lastName: lastName,
-        phoneNumber: phoneNumber,
-        dateOfBirth: dateOfBirth,
-        createdAt: DateTime.now(),
-        avatarStyle: avatarStyle,
-        avatarSeed: avatarSeed,
-        photoUrl: photoUrl,
-      );
-
-      Map<String, dynamic> userData = newUser.toMap();
-      userData['role'] = role;
+      // Create the map manually to include the Server Timestamp
+      Map<String, dynamic> userData = {
+        'uid': uid,
+        'email': email.trim(),
+        'firstName': firstName,
+        'lastName': lastName,
+        'phoneNumber': phoneNumber,
+        'dateOfBirth': dateOfBirth,
+        'avatarStyle': avatarStyle,
+        'avatarSeed': avatarSeed,
+        'photoUrl': photoUrl,
+        'role': role,
+        // THE FIX: Use FieldValue.serverTimestamp() instead of DateTime.now()
+        'createdAt': FieldValue.serverTimestamp(),
+      };
 
       await _firestore.collection('users').doc(uid).set(userData);
 
@@ -125,28 +120,19 @@ class AuthService {
         'message': 'Registration successful'
       };
     } on FirebaseAuthException catch (e) {
-      return {
-        'success': false,
-        'message': _getErrorMessage(e.code),
-      };
+      return {'success': false, 'message': _getErrorMessage(e.code)};
     } catch (e) {
-      return {
-        'success': false,
-        'message': 'An unexpected error occurred',
-      };
+      return {'success': false, 'message': 'An unexpected error occurred'};
     }
   }
 
-  // =========================================================
-  // 3. GOOGLE SIGN IN
-  // =========================================================
+// =========================================================
+// 3. GOOGLE SIGN IN
+// =========================================================
   Future<Map<String, dynamic>> signInWithGoogle() async {
     try {
       final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
-
-      if (googleUser == null) {
-        return {'success': false, 'message': 'Google sign in was cancelled'};
-      }
+      if (googleUser == null) return {'success': false, 'message': 'Cancelled'};
 
       final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
       final credential = GoogleAuthProvider.credential(
@@ -162,45 +148,36 @@ class AuthService {
       String role = 'user';
 
       if (!userDoc.exists) {
-        // Define local variables for new Google user
         const String avatarStyle = "personas";
         final String avatarSeed = uid;
         final String photoUrl = diceBearUrl(style: avatarStyle, seed: avatarSeed);
-
         role = _getRoleFromEmail(email);
 
-        UserModel newUser = UserModel(
-          uid: uid,
-          email: email,
-          firstName: userCredential.user!.displayName?.split(' ').first ?? '',
-          lastName: userCredential.user!.displayName?.split(' ').last ?? '',
-          phoneNumber: userCredential.user!.phoneNumber ?? '',
-          dateOfBirth: DateTime.now(),
-          createdAt: DateTime.now(),
-          avatarStyle: avatarStyle,
-          avatarSeed: avatarSeed,
-          photoUrl: photoUrl,
-        );
-
-        Map<String, dynamic> userData = newUser.toMap();
-        userData['role'] = role;
+        Map<String, dynamic> userData = {
+          'uid': uid,
+          'email': email,
+          'firstName': userCredential.user!.displayName?.split(' ').first ?? '',
+          'lastName': userCredential.user!.displayName?.split(' ').last ?? '',
+          'phoneNumber': userCredential.user!.phoneNumber ?? '',
+          'dateOfBirth': DateTime.now(), // Default for Google users
+          'avatarStyle': avatarStyle,
+          'avatarSeed': avatarSeed,
+          'photoUrl': photoUrl,
+          'role': role,
+          // THE FIX: Add server timestamp for Google signups too
+          'createdAt': FieldValue.serverTimestamp(),
+        };
 
         await _firestore.collection('users').doc(uid).set(userData);
       } else {
         role = userDoc.data()?['role'] ?? 'user';
       }
 
-      return {
-        'success': true,
-        'user': userCredential.user,
-        'role': role,
-        'message': 'Google sign in successful'
-      };
+      return {'success': true, 'user': userCredential.user, 'role': role, 'message': 'Success'};
     } catch (e) {
       return {'success': false, 'message': 'Failed to sign in with Google'};
     }
   }
-
   // =========================================================
   // 4. HELPER: GET CURRENT USER ROLE
   // =========================================================
