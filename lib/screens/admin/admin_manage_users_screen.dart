@@ -14,32 +14,6 @@ class _AdminManageUsersScreenState extends State<AdminManageUsersScreen> {
   final AuthService _authService = AuthService();
   final Color primaryTeal = const Color(0xFF007E8F);
 
-  // --- LOGIC: RESTORE MISSING CUSTOMERS WITH BOOKINGS ---
-  // This function ensures that users with historical bookings are visible
-  Future<void> _handleRestore() async {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => const Center(child: CircularProgressIndicator()),
-    );
-
-    try {
-      // Syncing the specific UIDs from your Firebase Authentication screenshot
-      await _authService.runBulkSyncFromScreenshot();
-
-      if (mounted) Navigator.pop(context); // Close loading dialog
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Restore Successful! Active bookings are now linked to names.")),
-      );
-    } catch (e) {
-      if (mounted) Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Restore Error: $e"), backgroundColor: Colors.red),
-      );
-    }
-  }
-
   // --- LOGIC: UPDATE DIALOG (EDIT) ---
   // Recreates the "Update Customer" layout to fix name errors
   void _showUpdateDialog(DocumentSnapshot doc) {
@@ -69,9 +43,30 @@ class _AdminManageUsersScreenState extends State<AdminManageUsersScreen> {
                 'firstName': fNameController.text,
                 'lastName': lNameController.text,
               });
-              Navigator.pop(context);
+              if (mounted) Navigator.pop(context);
             },
             child: const Text("Update", style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- LOGIC: DELETE CONFIRMATION ---
+  void _confirmDelete(String uid) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Delete User?"),
+        content: const Text("This removes their profile from the database. It does not delete them from Authentication."),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancel")),
+          TextButton(
+            onPressed: () async {
+              await _authService.deleteUserFirestore(uid);
+              if (mounted) Navigator.pop(context);
+            },
+            child: const Text("Delete", style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -88,14 +83,6 @@ class _AdminManageUsersScreenState extends State<AdminManageUsersScreen> {
             style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
         backgroundColor: Colors.white,
         elevation: 0,
-        actions: [
-          // Use this to fix users who booked but aren't showing in the list
-          IconButton(
-            icon: Icon(Icons.settings_backup_restore, color: primaryTeal),
-            onPressed: _handleRestore,
-            tooltip: "Restore Missing Bookers",
-          )
-        ],
       ),
       body: StreamBuilder<QuerySnapshot>(
         // Streaming from the 'users' collection
@@ -107,16 +94,13 @@ class _AdminManageUsersScreenState extends State<AdminManageUsersScreen> {
           final docs = snapshot.data!.docs;
 
           if (docs.isEmpty) {
-            return Center(
+            return const Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.history, size: 80, color: Colors.grey),
-                  const SizedBox(height: 16),
-                  const Text("No users in Firestore."),
-                  const Text("Click Restore to link historical bookings.", style: TextStyle(color: Colors.grey)),
-                  const SizedBox(height: 10),
-                  ElevatedButton(onPressed: _handleRestore, child: const Text("Sync Now")),
+                  Icon(Icons.history, size: 80, color: Colors.grey),
+                  SizedBox(height: 16),
+                  Text("No users found in Firestore."),
                 ],
               ),
             );
@@ -128,6 +112,9 @@ class _AdminManageUsersScreenState extends State<AdminManageUsersScreen> {
             itemBuilder: (context, index) {
               final data = docs[index].data() as Map<String, dynamic>;
               String role = (data['role'] ?? 'user').toString().toUpperCase();
+              String email = data['email'] ?? 'No Email';
+              String firstName = data['firstName'] ?? 'Unknown';
+              String lastName = data['lastName'] ?? '';
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 12),
@@ -138,14 +125,19 @@ class _AdminManageUsersScreenState extends State<AdminManageUsersScreen> {
                 child: ListTile(
                   contentPadding: const EdgeInsets.all(15),
                   leading: const CircleAvatar(backgroundColor: Colors.white, child: Icon(Icons.person, color: Color(0xFF007E8F))),
-                  title: Text("${data['firstName']} ${data['lastName']}", style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text("${data['email']}\nROLE: $role"),
+                  title: Text("$firstName $lastName", style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text("$email\nROLE: $role"),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      IconButton(icon: const Icon(Icons.edit, color: Colors.blue), onPressed: () => _showUpdateDialog(docs[index])),
-                      IconButton(icon: const Icon(Icons.delete_outline, color: Colors.red),
-                          onPressed: () => _authService.deleteUserFirestore(docs[index].id)),
+                      IconButton(
+                          icon: const Icon(Icons.edit, color: Colors.blue),
+                          onPressed: () => _showUpdateDialog(docs[index])
+                      ),
+                      IconButton(
+                          icon: const Icon(Icons.delete_outline, color: Colors.red),
+                          onPressed: () => _confirmDelete(docs[index].id)
+                      ),
                     ],
                   ),
                 ),
