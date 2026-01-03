@@ -54,10 +54,11 @@ class LanguageLogic extends ChangeNotifier {
       'sort_rating': 'Rating',
 
       // Category Options (Must match your DB data meaning)
-      'cat_double': 'Double Standard',
-      'cat_twin': 'Deluxe Twin',
+      'cat_single': 'Single',
+      'cat_standard': 'Standard',
+      'cat_deluxe': 'Deluxe',
       'cat_family': 'Family',
-      'cat_entire': 'Entire Unit',
+      'cat_suite': 'Suite',
 
       // Unit Details Screen
       'property_facilities': 'Property Facilities',
@@ -74,9 +75,12 @@ class LanguageLogic extends ChangeNotifier {
       // Facilities
       'wifi': 'Wifi',
       'pool': 'Pool',
-      'beach': 'Beach Access',
+      'tv': 'TV',
       'ac': 'AC',
       'gym': 'Gym',
+      'karaoke_set': 'Karaoke Set',
+      'balcony': 'Balcony',
+      'mini_bar': 'Mini Bar',
 
       // Request Booking Screen
       'request_booking': 'Request booking',
@@ -222,10 +226,12 @@ class LanguageLogic extends ChangeNotifier {
       'sort_rating': 'Penilaian',
 
       // Category Options
-      'cat_double': 'Double Standard', // Keep distinct names if specific to hotel terms, or translate
-      'cat_twin': 'Deluxe Twin',
+      'cat_single': 'Single',
+      'cat_standard': 'Standard',
+      'cat_deluxe': 'Deluxe',
+      'cat_suite': 'Suite',
       'cat_family': 'Keluarga',
-      'cat_entire': 'Keseluruhan Unit',
+
 
       // Unit Details Screen
       'property_facilities': 'Kemudahan Hartanah',
@@ -242,9 +248,12 @@ class LanguageLogic extends ChangeNotifier {
       // Facilities
       'wifi': 'Wifi',
       'pool': 'Kolam',
-      'beach': 'Akses Pantai',
+      'TV': 'TV',
       'ac': 'Aircond',
       'gym': 'Gim',
+      'karaoke_set': 'Karaoke Set',
+      'balcony': 'Balkoni',
+      'mini_bar': 'Bar Mini',
 
       // Request Booking Screen
       'request_booking': 'Minta Tempahan',
@@ -390,10 +399,11 @@ class LanguageLogic extends ChangeNotifier {
       'sort_rating': '评分',
 
       // Category Options
-      'cat_double': '标准大床房',
-      'cat_twin': '豪华双床房',
+      'cat_single': '床房',
+      'cat_standard': '标准大床房',
+      'cat_deluxe': '豪华双床房',
       'cat_family': '家庭房',
-      'cat_entire': '整套单位',
+      'cat_suite': '整套单位',
 
       // Unit Details Screen
       'property_facilities': '房源设施',
@@ -410,9 +420,12 @@ class LanguageLogic extends ChangeNotifier {
       // Facilities
       'wifi': '无线网络',
       'pool': '游泳池',
-      'beach': '海滩通道',
+      'tv': '海',
       'ac': '空调',
       'gym': '健身房',
+      'karaoke_set': '提交预订',
+      'balcony': '无标',
+      'mini_bar': '日期',
 
       // Request Booking Screen
       'request_booking': '申请预订',

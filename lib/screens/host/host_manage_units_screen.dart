@@ -218,7 +218,7 @@ class _AddUnitFormState extends State<AddUnitForm> {
   List<File> _selectedImages = [];
   bool _isSaving = false;
 
-  final List<String> _facilitiesList = ["Aircond", "Kitchen", "Wifi", "Karaoke Set", "Pool", "Parking"];
+  final List<String> _facilitiesList = ["A/C", "TV", "Wifi", "Karaoke Set", "Pool", "Mini Bar", "Balcony", "Gym"];
   final List<String> _selectedFacilities = [];
 
   // Updated to pickMultiImage

@@ -43,10 +43,11 @@ class _UserViewAllScreenState extends State<UserViewAllScreen> {
   // ------------------------------------------------------
   String _getTranslationKeyForCategory(String dbValue) {
     switch (dbValue) {
-      case "Double Standard": return 'cat_double';
-      case "Deluxe Twin": return 'cat_twin';
+      case "Single": return 'cat_single';
+      case "Standard": return 'cat_standard';
+      case "Deluxe": return 'cat_Deluxe';
       case "Family": return 'cat_family';
-      case "Entire Unit": return 'cat_entire';
+      case "Suite": return 'cat_suite';
       default: return dbValue; // Fallback
     }
   }
@@ -96,10 +97,11 @@ class _UserViewAllScreenState extends State<UserViewAllScreen> {
     } else if (type == "Categories") {
       // Key = DB Value, Value = Translated Display
       optionsMap = {
-        'Double Standard': languageLogic.translate('cat_double'),
-        'Deluxe Twin': languageLogic.translate('cat_twin'),
+        'Single': languageLogic.translate('cat_single'),
+        'Standard': languageLogic.translate('cat_standard'),
+        'Deluxe': languageLogic.translate('cat_deluxe'),
         'Family': languageLogic.translate('cat_family'),
-        'Entire Unit': languageLogic.translate('cat_entire'),
+        'Suite': languageLogic.translate('cat_suite'),
       };
     }
 

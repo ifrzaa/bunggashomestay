@@ -61,9 +61,12 @@ class _UserUnitDetailScreenState extends State<UserUnitDetailScreen> {
     switch (code) {
       case "Wifi": return languageLogic.translate('wifi');
       case "Pool": return languageLogic.translate('pool');
-      case "Beach": return languageLogic.translate('beach');
-      case "AC": return languageLogic.translate('ac');
+      case "TV": return languageLogic.translate('tv');
+      case "A/C": return languageLogic.translate('ac');
       case "Gym": return languageLogic.translate('gym');
+      case "Karaoke Set": return languageLogic.translate('karaoke_set');
+      case "Balcony": return languageLogic.translate('balcony');
+      case "Mini Bar": return languageLogic.translate('mini_bar');
       default: return code;
     }
   }
@@ -73,9 +76,12 @@ class _UserUnitDetailScreenState extends State<UserUnitDetailScreen> {
     final Map<String, IconData> facilityIcons = {
       "Wifi": Icons.wifi,
       "Pool": Icons.pool,
-      "Beach": Icons.beach_access,
-      "AC": Icons.snowing,
+      "TV": Icons.tv,
+      "A/C": Icons.severe_cold,
       "Gym": Icons.fitness_center,
+      "Karaoke Set": Icons.music_note,
+      "Balcony": Icons.balcony,
+      "Mini Bar": Icons.wine_bar,
     };
 
     // 1. Wrap with ListenableBuilder
