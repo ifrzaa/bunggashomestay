@@ -1,9 +1,9 @@
-
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:intl/intl.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class PdfInvoiceService {
   Future<void> generateInvoice(Map<String, dynamic> booking) async {
@@ -186,6 +186,86 @@ class PdfInvoiceService {
     await Printing.layoutPdf(
       onLayout: (PdfPageFormat format) async => pdf.save(),
     );
+  }
+
+  // --- NEW: GENERATE MONTHLY SUMMARY REPORT ---
+  Future<void> generateMonthlySummary({
+    required String monthYear,
+    required double totalRevenue,
+    required String topCustomer,
+    required List<DocumentSnapshot> bookings,
+  }) async {
+    final pdf = pw.Document();
+    final logoData = await rootBundle.load('assets/images/bunggaslogo.png');
+    final logo = pw.MemoryImage(logoData.buffer.asUint8List());
+
+    pdf.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        build: (pw.Context context) => [
+          pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Image(logo, width: 80),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                children: [
+                  pw.Text("MONTHLY REPORT", style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: PdfColors.blue900)),
+                  pw.Text("Period: $monthYear"),
+                ],
+              ),
+            ],
+          ),
+          pw.SizedBox(height: 20),
+          pw.Divider(),
+          pw.SizedBox(height: 20),
+          pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text("TOTAL REVENUE", style: pw.TextStyle(color: PdfColors.grey700, fontSize: 10)),
+                  pw.Text("RM ${totalRevenue.toStringAsFixed(2)}", style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold, color: PdfColors.teal)),
+                ],
+              ),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                children: [
+                  pw.Text("TOP CUSTOMER", style: pw.TextStyle(color: PdfColors.grey700, fontSize: 10)),
+                  pw.Text(topCustomer, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                  pw.Text("Total Bookings: ${bookings.length}"),
+                ],
+              ),
+            ],
+          ),
+          pw.SizedBox(height: 30),
+          pw.TableHelper.fromTextArray(
+            border: pw.TableBorder.all(color: PdfColors.grey300),
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+            headerDecoration: const pw.BoxDecoration(color: PdfColors.grey200),
+            headers: ['Date', 'Customer Email', 'Unit', 'Amount'],
+            data: bookings.map((doc) {
+              final data = doc.data() as Map<String, dynamic>;
+              var rawDate = data['bookingDate'] ?? data['createdAt'];
+              DateTime date = rawDate is Timestamp ? rawDate.toDate() : DateTime.now();
+              return [
+                DateFormat('dd/MM/yy').format(date),
+                data['customerEmail'] ?? 'N/A',
+                data['unitTitle'] ?? 'N/A',
+                "RM ${data['totalPrice'] ?? data['price'] ?? '0'}"
+              ];
+            }).toList(),
+          ),
+          pw.Spacer(),
+          pw.Align(
+            alignment: pw.Alignment.centerRight,
+            child: pw.Text("Generated on: ${DateFormat('dd MMM yyyy').format(DateTime.now())}", style: const pw.TextStyle(fontSize: 10)),
+          ),
+        ],
+      ),
+    );
+    await Printing.layoutPdf(onLayout: (format) async => pdf.save());
   }
 
   // --- Helper Widgets for PDF ---
