@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 
 class AvatarUtils {
   static const Map<String, String> styles = {

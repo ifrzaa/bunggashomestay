@@ -100,11 +100,47 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           builder: (context, bookingSnap) {
             int totalUnits = unitSnap.data?.docs.length ?? 0;
 
-            // Count active bookings (Approved or Pending)
-            int bookedCount = bookingSnap.data?.docs.where((doc) {
-              final status = (doc['status'] ?? '').toString().toLowerCase();
-              return status == 'approved' || status == 'pending';
-            }).length ?? 0;
+            // Get current date (without time for accurate comparison)
+            final now = DateTime.now();
+            final today = DateTime(now.year, now.month, now.day);
+
+            int bookedCount = 0;
+            int occupiedCount = 0;
+
+            if (bookingSnap.hasData) {
+              for (var doc in bookingSnap.data!.docs) {
+                final data = doc.data() as Map<String, dynamic>;
+                final status = (data['status'] ?? '').toString().toLowerCase();
+
+                // Skip cancelled/rejected bookings
+                if (status == 'cancelled' || status == 'rejected') continue;
+
+                // Get check-in and check-out dates
+                final checkInTimestamp = data['checkIn'] as Timestamp?;
+                final checkOutTimestamp = data['checkOut'] as Timestamp?;
+
+                if (checkInTimestamp == null || checkOutTimestamp == null) continue;
+
+                final checkIn = checkInTimestamp.toDate();
+                final checkOut = checkOutTimestamp.toDate();
+
+                // Normalize dates (remove time component)
+                final checkInDate = DateTime(checkIn.year, checkIn.month, checkIn.day);
+                final checkOutDate = DateTime(checkOut.year, checkOut.month, checkOut.day);
+
+                // COUNT OCCUPIED: Status is Approved AND today is between check-in and check-out
+                if (status == 'approved' &&
+                    (today.isAtSameMomentAs(checkInDate) || today.isAfter(checkInDate)) &&
+                    today.isBefore(checkOutDate)) {
+                  occupiedCount++;
+                }
+
+                // COUNT BOOKED: Approved or Pending (future bookings included)
+                if (status == 'approved' || status == 'pending') {
+                  bookedCount++;
+                }
+              }
+            }
 
             int availableUnits = (totalUnits - bookedCount).clamp(0, totalUnits);
 
@@ -122,7 +158,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   children: [
                     _buildStatCard("Total Units", "$totalUnits", Colors.blueGrey),
                     const SizedBox(width: 15),
-                    _buildStatCard("Occupied", "0", Colors.red), // Static for now
+                    _buildStatCard("Occupied", "$occupiedCount", Colors.red), // ✅ NOW DYNAMIC
                   ],
                 ),
               ],

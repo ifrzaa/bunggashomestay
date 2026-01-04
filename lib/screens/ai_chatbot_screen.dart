@@ -29,7 +29,7 @@ class _AiChatbotScreenState extends State<AiChatbotScreen> {
   ];
 
   // ====================================
-  // 🆕 NEW: Conversation Memory Storage
+  // Conversation Memory Storage
   // ====================================
   List<Map<String, String>> _conversationHistory = [];
   String? _systemContext; // Cache the system context
@@ -45,14 +45,14 @@ class _AiChatbotScreenState extends State<AiChatbotScreen> {
   }
 
   // ====================================
-  // 🆕 NEW: Initialize conversation with system context
+  // Initialize conversation with system context
   // ====================================
   Future<void> _initializeConversation() async {
     await _refreshSystemContext();
   }
 
   // ====================================
-  // 🆕 NEW: Refresh system context (with caching)
+  // Refresh system context (with caching)
   // ====================================
   Future<void> _refreshSystemContext() async {
     // Only refresh if cache expired or doesn't exist
@@ -71,7 +71,7 @@ class _AiChatbotScreenState extends State<AiChatbotScreen> {
         }
       ];
 
-      print("✅ System context refreshed (${_systemContext!.length} characters)");
+      print("System context refreshed (${_systemContext!.length} characters)");
     }
   }
 
@@ -274,7 +274,7 @@ class _AiChatbotScreenState extends State<AiChatbotScreen> {
   }
 
   // ====================================
-  // ✏️ UPDATED: Send message with conversation memory
+  // Send message with conversation memory
   // ====================================
   void _sendMessage([String? presetText]) async {
     final text = presetText ?? _controller.text.trim();
@@ -303,7 +303,7 @@ class _AiChatbotScreenState extends State<AiChatbotScreen> {
       print("📝 Sending message with ${_conversationHistory.length} history items");
 
       // ====================================
-      // 🆕 NEW: Send full conversation history to API
+      // Send full conversation history to API
       // ====================================
       final reply = await _chatService.sendMessageWithHistory(_conversationHistory);
 
@@ -314,7 +314,7 @@ class _AiChatbotScreenState extends State<AiChatbotScreen> {
       });
 
       // ====================================
-      // 🆕 NEW: Manage conversation length (prevent token overflow)
+      // Manage conversation length (prevent token overflow)
       // ====================================
       _trimConversationHistory();
 
@@ -330,7 +330,7 @@ class _AiChatbotScreenState extends State<AiChatbotScreen> {
         _scrollToBottom();
       }
     } catch (e) {
-      print("❌ Error in _sendMessage: $e");
+      print("Error in _sendMessage: $e");
       if (mounted) {
         setState(() {
           _isTyping = false;
@@ -345,7 +345,7 @@ class _AiChatbotScreenState extends State<AiChatbotScreen> {
   }
 
   // ====================================
-  // 🆕 NEW: Trim conversation to prevent token overflow
+  // Trim conversation to prevent token overflow
   // ====================================
   void _trimConversationHistory() {
     // Keep system message + last 20 messages (10 exchanges)
@@ -359,7 +359,7 @@ class _AiChatbotScreenState extends State<AiChatbotScreen> {
   }
 
   // ====================================
-  // 🆕 NEW: Clear conversation and restart
+  // Clear conversation and restart
   // ====================================
   void _clearConversation() async {
     setState(() {
@@ -456,7 +456,7 @@ class _AiChatbotScreenState extends State<AiChatbotScreen> {
         ],
       ),
       // ====================================
-      // 🆕 NEW: Menu with Clear & Refresh options
+      // Menu with Clear & Refresh options
       // ====================================
       actions: [
         PopupMenuButton<String>(
@@ -505,7 +505,7 @@ class _AiChatbotScreenState extends State<AiChatbotScreen> {
   }
 
   // ====================================
-  // 🆕 NEW: Confirmation dialog for clearing chat
+  //  Confirmation dialog for clearing chat
   // ====================================
   void _showClearConfirmation() {
     showDialog(

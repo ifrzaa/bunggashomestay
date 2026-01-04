@@ -10,7 +10,7 @@ class PdfInvoiceService {
     final pdf = pw.Document();
 
     // 1. Load Font (Optional but good for custom look)
-    final font = await PdfGoogleFonts.nunitoExtraLight();
+    await PdfGoogleFonts.nunitoExtraLight();
 
     // 2. Load Logo
     // If you don't have one, comment these 2 lines out and remove 'image: logo' below
@@ -24,7 +24,7 @@ class PdfInvoiceService {
     final double serviceFee = (booking['serviceFee'] ?? 0).toDouble();
     final double total = (booking['totalPrice'] ?? 0).toDouble();
     final int nights = booking['nights'] ?? 1;
-    final DateTime checkIn = (booking['checkIn']).toDate();
+    (booking['checkIn']).toDate();
     final String dateStr = DateFormat('dd MMM yyyy').format(DateTime.now());
 
     // 4. Create PDF Page

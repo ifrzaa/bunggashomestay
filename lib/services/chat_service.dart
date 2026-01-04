@@ -7,7 +7,7 @@ class ChatService {
       'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
 
   // ====================================
-  // ✅ KEEP: Original single message method (for backwards compatibility)
+  // Single message method (for backwards compatibility)
   // ====================================
   Future<String> sendMessage(String userMessage) async {
     try {
@@ -38,11 +38,11 @@ class ChatService {
   }
 
   // ====================================
-  // 🆕 NEW: Send with full conversation history
+  // NEW: Send with full conversation history
   // ====================================
   Future<String> sendMessageWithHistory(List<Map<String, String>> conversationHistory) async {
     try {
-      print("📤 Sending request with ${conversationHistory.length} messages in history");
+      print("Sending request with ${conversationHistory.length} messages in history");
 
       // Convert conversation history to Gemini API format
       List<Map<String, dynamic>> contents = _convertToGeminiFormat(conversationHistory);
@@ -68,17 +68,17 @@ class ChatService {
         print("✅ Received response (${reply.length} characters)");
         return reply;
       } else {
-        print("❌ API Error: ${data['error']}");
+        print("API Error: ${data['error']}");
         return "System Error: ${data['error']['message']}";
       }
     } catch (e) {
-      print("❌ Error in sendMessageWithHistory: $e");
+      print("Error in sendMessageWithHistory: $e");
       return "I'm having trouble processing your request right now. Please try again in a moment.";
     }
   }
 
   // ====================================
-  // 🆕 HELPER: Convert conversation to Gemini format
+  // HELPER: Convert conversation to Gemini format
   // ====================================
   List<Map<String, dynamic>> _convertToGeminiFormat(List<Map<String, String>> history) {
     List<Map<String, dynamic>> geminiContents = [];
@@ -123,7 +123,7 @@ class ChatService {
   }
 
   // ====================================
-  // 🆕 OPTIONAL: Get conversation summary
+  // OPTIONAL: Get conversation summary
   // ====================================
   Future<String> summarizeConversation(List<Map<String, String>> history) async {
     try {
@@ -166,7 +166,7 @@ Summary:"""
   }
 
   // ====================================
-  // 🆕 UTILITY: Count conversation tokens (estimate)
+  // UTILITY: Count conversation tokens (estimate)
   // ====================================
   int estimateTokenCount(List<Map<String, String>> history) {
     // Rough estimate: ~4 characters per token
