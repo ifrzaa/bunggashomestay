@@ -351,7 +351,14 @@ class _UserUnitDetailScreenState extends State<UserUnitDetailScreen> {
                 onPressed: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => RequestBookingScreen(room: room)),
+                    MaterialPageRoute(
+                      builder: (_) => RequestBookingScreen(
+                        room: room,
+                        initialCheckIn: widget.checkIn,
+                        initialCheckOut: widget.checkOut,
+                        initialGuests: widget.guests,
+                      ),
+                    ),
                   );
                 },
                 style: ElevatedButton.styleFrom(

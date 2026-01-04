@@ -212,13 +212,20 @@ class AuthService {
 
   String _getErrorMessage(String errorCode) {
     switch (errorCode) {
-      case 'user-not-found': return 'No user found with this email';
-      case 'wrong-password': return 'Incorrect password';
-      case 'email-already-in-use': return 'An account already exists with this email';
-      case 'invalid-email': return 'Invalid email address';
-      case 'weak-password': return 'Password should be at least 6 characters';
-      case 'user-disabled': return 'This account has been disabled';
-      default: return 'An error occurred. Please try again';
+      case 'invalid-credential':
+        return 'Invalid email or password. Please try again.';
+      case 'user-not-found':
+        return 'No user found with this email';
+      case 'wrong-password':
+        return 'Incorrect password';
+      case 'email-already-in-use':
+        return 'An account already exists with this email';
+      case 'invalid-email':
+        return 'Invalid email address';
+      case 'user-disabled':
+        return 'This account has been disabled';
+      default:
+        return 'An error occurred. Please try again';
     }
   }
 

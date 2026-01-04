@@ -16,8 +16,14 @@ import '/services/booking_service.dart';
 
 class RequestBookingScreen extends StatefulWidget {
   final Map<String, dynamic> room;
+  final DateTime? initialCheckIn;
+  final DateTime? initialCheckOut;
+  final int? initialGuests;
 
-  const RequestBookingScreen({super.key, required this.room});
+  const RequestBookingScreen({super.key, required this.room,
+    this.initialCheckIn,
+    this.initialCheckOut,
+    this.initialGuests, });
 
   @override
   State<RequestBookingScreen> createState() => _RequestBookingScreenState();
@@ -43,6 +49,15 @@ class _RequestBookingScreenState extends State<RequestBookingScreen> {
   double get totalPrice {
     final price = (widget.room["pricePerNight"] ?? 0).toDouble();
     return (price * nights) + serviceFee;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // INITIALIZE WITH PASSED VALUES
+    checkIn = widget.initialCheckIn;
+    checkOut = widget.initialCheckOut;
+    guests = widget.initialGuests ?? 1;
   }
 
   // Trip Modal
