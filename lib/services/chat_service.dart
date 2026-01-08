@@ -2,9 +2,11 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class ChatService {
-  static const String _apiKey = 'AIzaSyAFpwVY0MRiAkz5rsWY-fatPQyKbA0twOU';
+  static const String _apiKey = 'AIzaSyC-JBjkmE-RESkf8Ixi6hYlP6ukjnV3aFY';
+
+  // CHANGED: Switched to gemini-1.5-flash for better free-tier stability
   static const String _endpoint =
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
 
   // ====================================
   // Single message method (for backwards compatibility)

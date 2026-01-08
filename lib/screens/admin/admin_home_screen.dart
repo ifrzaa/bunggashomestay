@@ -78,7 +78,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   // --- MANAGE USERS BUTTON ---
                   _buildManageUsersButton(context),
 
-                  // --- SCROLL FIX ---
                   // Extra space so the Manage Users button sits above the Navigation Bar
                   const SizedBox(height: 120),
                 ],
@@ -158,7 +157,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   children: [
                     _buildStatCard("Total Units", "$totalUnits", Colors.blueGrey),
                     const SizedBox(width: 15),
-                    _buildStatCard("Occupied", "$occupiedCount", Colors.red), // ✅ NOW DYNAMIC
+                    _buildStatCard("Occupied", "$occupiedCount", Colors.red),
                   ],
                 ),
               ],

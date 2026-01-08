@@ -59,6 +59,7 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> {
               if (!bookingSnap.hasData || !userSnap.hasData) return const Center(child: CircularProgressIndicator());
 
               List<Map<String, dynamic>> items = [];
+              DateTime now = DateTime.now();
 
               // 1. Process Bookings (New & Upcoming)
               for (var doc in bookingSnap.data!.docs) {
