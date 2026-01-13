@@ -1,8 +1,9 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class ChatService {
-  static const String _apiKey = 'AIzaSyC-JBjkmE-RESkf8Ixi6hYlP6ukjnV3aFY';
+  static String get _apiKey => dotenv.env['GEMINI_API_KEY'] ?? '';
 
   // CHANGED: Switched to gemini-1.5-flash for better free-tier stability
   static const String _endpoint =
