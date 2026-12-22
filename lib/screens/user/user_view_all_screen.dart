@@ -45,7 +45,7 @@ class _UserViewAllScreenState extends State<UserViewAllScreen> {
     switch (dbValue) {
       case "Single": return 'cat_single';
       case "Standard": return 'cat_standard';
-      case "Deluxe": return 'cat_Deluxe';
+      case "Deluxe": return 'cat_deluxe'; // SIMULATED CR-01: correct translation key
       case "Family": return 'cat_family';
       case "Suite": return 'cat_suite';
       default: return dbValue; // Fallback
