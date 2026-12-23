@@ -5,9 +5,9 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 class ChatService {
   static String get _apiKey => dotenv.env['GEMINI_API_KEY'] ?? '';
 
-  // CHANGED: Switched to gemini-1.5-flash for better free-tier stability
+  // SIMULATED CR-02: move to supported model
   static const String _endpoint =
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
 
   // ====================================
   // Single message method (for backwards compatibility)
