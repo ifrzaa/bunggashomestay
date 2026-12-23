@@ -30,6 +30,8 @@ class LanguageLogic extends ChangeNotifier {
       'check_in': 'Check-in',
       'check_out': 'Check-out',
       'guest': 'Guest',
+      'available_room': 'Available Room', // SIMULATED CR-03
+      'no_rooms_for_dates': 'No rooms available for these dates.', // SIMULATED CR-03
       'clear': 'Clear',
       'done': 'Done',
       'adults': 'Adults',
@@ -202,6 +204,8 @@ class LanguageLogic extends ChangeNotifier {
       'check_in': 'Daftar masuk',
       'check_out': 'Daftar keluar',
       'guest': 'Tetamu',
+      'available_room': 'Bilik Tersedia', // SIMULATED CR-03
+      'no_rooms_for_dates': 'Tiada bilik tersedia untuk tarikh ini.', // SIMULATED CR-03
       'clear': 'Padam',
       'done': 'Selesai',
       'adults': 'Dewasa',
@@ -375,6 +379,8 @@ class LanguageLogic extends ChangeNotifier {
       'check_in': '入住',
       'check_out': '退房',
       'guest': '客人',
+      'available_room': '可用房间', // SIMULATED CR-03
+      'no_rooms_for_dates': '所选日期没有可用房间。', // SIMULATED CR-03
       'clear': '清除',
       'done': '完成',
       'adults': '成人',

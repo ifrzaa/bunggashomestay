@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 // Utils import
 import '/utils/unit_mapper.dart';
+import '/utils/language_helper.dart'; // SIMULATED CR-03
 // Widgets import
 import '/widgets/trip_filter_bottom_sheet.dart';
 import '/widgets/unit_widgets.dart';
@@ -127,7 +128,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     return Scaffold(
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
-        title: const Text("Available Room", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        title: Text(languageLogic.translate('available_room'), style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
         centerTitle: true,
         backgroundColor: Colors.white,
         elevation: 0,
@@ -147,10 +148,10 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _buildSummaryItem("Check-in", DateFormat('dd MMM').format(_checkIn), isBlue: true),
+                  _buildSummaryItem(languageLogic.translate('check_in'), DateFormat('dd MMM').format(_checkIn), isBlue: true),
                   _buildSummaryItem("Duration", "$nights Nights", isBoxed: true),
-                  _buildSummaryItem("Check-out", DateFormat('dd MMM').format(_checkOut), isBlue: true),
-                  _buildSummaryItem("Guest", "$_guests guest", isBlue: true),
+                  _buildSummaryItem(languageLogic.translate('check_out'), DateFormat('dd MMM').format(_checkOut), isBlue: true),
+                  _buildSummaryItem(languageLogic.translate('guest'), "$_guests ${languageLogic.translate('guests_label')}", isBlue: true),
                 ],
               ),
             ),
@@ -163,7 +164,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _availableUnits.isEmpty
-                ? const Center(child: Text("No rooms available for these dates."))
+                ? Center(child: Text(languageLogic.translate('no_rooms_for_dates')))
                 : ListView.builder(
               padding: const EdgeInsets.all(20),
               itemCount: _availableUnits.length,
